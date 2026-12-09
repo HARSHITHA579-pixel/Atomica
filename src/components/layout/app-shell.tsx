@@ -1,0 +1,129 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Sidebar } from "@/components/layout/sidebar";
+import { TopHeader } from "@/components/layout/top-header";
+
+const PAGE_META: Record<string, { title?: string; subtitle?: string }> = {
+  "/": {},
+  "/journal": {
+    title: "My Journal",
+    subtitle: "Capture quiet moments, patterns, and honest reflections.",
+  },
+  "/companion": {
+    title: "AI Companion",
+    subtitle: "Talk things through with Aura — reflective, calm, and grounded in your rhythm.",
+  },
+  "/habits": {
+    title: "Atomic Habits",
+    subtitle: "Design obvious cues and tiny repeatable routines that compound daily.",
+  },
+  "/energy": {
+    title: "Personal Energy",
+    subtitle: "Monitor recovery, circadian peaks, and the daily habits shaping your vitality.",
+  },
+  "/insights": {
+    title: "Behavioral Insights",
+    subtitle: "See how sleep, movement, and stillness interact across your weeks.",
+  },
+  "/settings": {
+    title: "Settings & Preferences",
+    subtitle: "Customize appearance, gentle reminders, and companion tone.",
+  },
+};
+
+import { usePathname } from "next/navigation";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Close mobile drawer on route change or Escape key
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
+
+  const meta = PAGE_META[pathname] ?? {};
+
+  return (
+    <div className="flex min-h-dvh w-full">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
+      {/* Desktop persistent sidebar */}
+      <aside
+        aria-label="Sidebar navigation"
+        className="sticky top-0 hidden h-dvh shrink-0 border-r border-sidebar-border lg:block"
+      >
+        <Sidebar
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((c) => !c)}
+        />
+      </aside>
+
+      {/* Mobile / Tablet slide-out drawer */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <div
+            id="mobile-navigation-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="fixed inset-0 z-50 flex lg:hidden"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setMobileOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", stiffness: 360, damping: 34 }}
+              className="relative z-10 h-dvh border-r border-sidebar-border shadow-2xl"
+            >
+              <Sidebar
+                collapsed={false}
+                onToggleCollapse={() => {}}
+                mobileOpen={mobileOpen}
+                onCloseMobile={() => setMobileOpen(false)}
+                isMobile
+              />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <TopHeader
+            onOpenMobileNav={() => setMobileOpen(true)}
+            mobileNavOpen={mobileOpen}
+            pageTitle={meta.title}
+            pageSubtitle={meta.subtitle}
+          />
+          <main id="main-content" tabIndex={-1} className="outline-none">
+            {children}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}

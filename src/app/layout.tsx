@@ -1,0 +1,79 @@
+import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AtomicaProvider } from "@/context/atomica-context";
+import { AppShell } from "@/components/layout/app-shell";
+import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "Atomica — Mindful Habits & Personal Energy Companion",
+  description:
+    "An AI-powered personal growth companion for tracking daily habits, behavioural patterns, reflections, and personal energy.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d14" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f5f2" },
+  ],
+};
+
+const themeInitScript = `
+(function() {
+  try {
+    var stored = localStorage.getItem('atomica-theme');
+    var theme = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'dark';
+    var resolved = theme === 'system'
+      ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : theme;
+    var root = document.documentElement;
+    if (resolved === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.setAttribute('content', resolved);
+  } catch (e) {
+    document.documentElement.classList.add('dark');
+  }
+})();
+`;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable} dark h-full`}
+      suppressHydrationWarning
+    >
+      <head>
+        <meta name="color-scheme" content="dark" />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full bg-background text-foreground selection:bg-primary/25 selection:text-foreground">
+        <AtomicaProvider>
+          <TooltipProvider delay={150}>
+            <AppShell>{children}</AppShell>
+          </TooltipProvider>
+        </AtomicaProvider>
+      </body>
+    </html>
+  );
+}
