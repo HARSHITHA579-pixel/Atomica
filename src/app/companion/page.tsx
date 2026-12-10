@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -9,11 +9,12 @@ import {
   ChevronDown,
   ChevronUp,
   Mic,
+  RotateCcw,
   Send,
   Sparkles,
   Zap,
 } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { AuraAvatar } from "@/components/companion/aura-avatar";
 import { UserMemoryPanel } from "@/components/companion/user-memory-panel";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -32,27 +33,36 @@ export default function CompanionPage() {
   const {
     state,
     sendCompanionMessage,
+    clearCompanionThread,
+    isCompanionTyping,
     draftCompanionPrompt,
     setDraftCompanionPrompt,
   } = useAtomica();
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => draftCompanionPrompt ?? "");
   const [voiceActive, setVoiceActive] = useState(false);
   const [mobileMemoryOpen, setMobileMemoryOpen] = useState(false);
   const inputId = useId();
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const didMountScrollRef = useRef(false);
 
   useEffect(() => {
     if (draftCompanionPrompt) {
-      setInput(draftCompanionPrompt);
       setDraftCompanionPrompt(null);
     }
   }, [draftCompanionPrompt, setDraftCompanionPrompt]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [state.chatMessages.length]);
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    if (!didMountScrollRef.current) {
+      didMountScrollRef.current = true;
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [state.chatMessages.length, isCompanionTyping]);
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!input.trim()) return;
     sendCompanionMessage(input);
@@ -102,20 +112,20 @@ export default function CompanionPage() {
         {/* Main Conversational Chat Surface */}
         <section
           aria-label="Conversation with AI Companion"
-          className="atomica-card relative flex h-[min(76dvh,740px)] min-h-[540px] flex-col overflow-hidden lg:col-span-8"
+          className="atomica-card relative flex h-[calc(100dvh-13.5rem)] min-h-[460px] flex-col overflow-hidden sm:h-[min(76dvh,740px)] sm:min-h-[540px] lg:col-span-8"
         >
           {/* Companion Identity Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-card/90 px-5 py-4 backdrop-blur-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 bg-card px-5 py-4">
             <div className="flex items-center gap-3.5">
               <AuraAvatar size="md" />
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-foreground">
+                  <h2 className="font-editorial text-base font-semibold text-foreground">
                     {state.user.companionName}
                   </h2>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-atomica-emerald/14 px-2.5 py-0.5 text-[11px] font-medium text-atomica-emerald">
-                    <span className="size-1.5 rounded-full bg-atomica-emerald" />
-                    Present &amp; listening
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-atomica-sage/15 px-2.5 py-0.5 text-[11px] font-medium text-atomica-sage">
+                    <span className="size-1.5 rounded-full bg-atomica-sage" />
+                    Here with you
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -125,15 +135,30 @@ export default function CompanionPage() {
             </div>
 
             <div className="flex items-center gap-2">
+              <span className="hidden rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline-flex">
+                Simulated preview
+              </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/60 px-3 py-1 text-xs font-medium text-foreground tabular-nums">
-                <Zap className="size-3.5 text-primary" />
+                <Zap className="size-3.5 text-atomica-terracotta" />
                 Energy ~{state.energy.score}/100
               </span>
+              <button
+                type="button"
+                onClick={clearCompanionThread}
+                aria-label="Start fresh conversation"
+                title="Start fresh conversation"
+                className="flex size-8 items-center justify-center rounded-xl border border-border/70 bg-muted/40 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcw className="size-3.5" />
+              </button>
             </div>
           </div>
 
           {/* Conversation History */}
-          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+          <div
+            ref={messagesContainerRef}
+            className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6"
+          >
             <div className="mx-auto w-fit rounded-full bg-muted/60 px-3 py-1 text-[11px] font-medium text-muted-foreground">
               Today • Synced with your habits &amp; reflections
             </div>
@@ -153,8 +178,8 @@ export default function CompanionPage() {
                     )}
                   >
                     {isUser ? (
-                      <Avatar className="mt-0.5 size-8 shrink-0 ring-1 ring-primary/25">
-                        <AvatarFallback className="bg-secondary text-[11px] font-semibold text-foreground">
+                      <Avatar className="mt-0.5 size-8 shrink-0 ring-1 ring-atomica-rose/30">
+                        <AvatarFallback className="bg-atomica-burgundy text-[11px] font-semibold text-[#fbf7f4]">
                           {state.user.initials}
                         </AvatarFallback>
                       </Avatar>
@@ -170,10 +195,10 @@ export default function CompanionPage() {
                     >
                       <div
                         className={cn(
-                          "rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-xs",
+                          "rounded-2xl px-4 py-3 text-sm leading-relaxed",
                           isUser
-                            ? "rounded-tr-sm bg-gradient-to-br from-atomica-violet to-atomica-blue text-white"
-                            : "rounded-tl-sm border border-border/80 bg-muted/45 text-foreground"
+                            ? "rounded-tr-sm bg-atomica-burgundy text-[#fbf7f4] shadow-xs"
+                            : "rounded-tl-sm bg-muted/70 text-foreground"
                         )}
                       >
                         {msg.text}
@@ -181,13 +206,13 @@ export default function CompanionPage() {
 
                       {/* Structured AI Insight Card inside message */}
                       {!isUser && msg.structuredCard && (
-                        <div className="w-full rounded-2xl border border-primary/25 bg-card/90 p-4 shadow-sm">
+                        <div className="w-full rounded-2xl border border-border bg-card p-4 shadow-xs">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-                              <Sparkles className="size-3.5" />
+                            <span className="font-editorial inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                              <Sparkles className="size-3.5 text-atomica-terracotta" />
                               {msg.structuredCard.title}
                             </span>
-                            <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">
                               {msg.structuredCard.badge}
                             </span>
                           </div>
@@ -243,7 +268,7 @@ export default function CompanionPage() {
                           onClick={() =>
                             handleStarterClick(msg.suggestedFollowUp!)
                           }
-                          className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/18"
+                          className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
                         >
                           {msg.suggestedFollowUp}
                         </button>
@@ -253,7 +278,25 @@ export default function CompanionPage() {
                 );
               })}
             </AnimatePresence>
-            <div ref={bottomRef} />
+
+            {isCompanionTyping && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-center gap-3"
+                aria-live="polite"
+              >
+                <AuraAvatar size="sm" />
+                <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-border/80 bg-muted/45 px-4 py-3 text-xs text-muted-foreground">
+                  <span>{state.user.companionName} is reflecting</span>
+                  <span className="flex gap-1 pl-1">
+                    <span className="size-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.2s]" />
+                    <span className="size-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.1s]" />
+                    <span className="size-1.5 animate-bounce rounded-full bg-primary" />
+                  </span>
+                </div>
+              </motion.div>
+            )}
           </div>
 
           {/* Suggested Conversation Starters Strip + Input */}
@@ -306,7 +349,7 @@ export default function CompanionPage() {
                 className={cn(
                   "flex size-11 shrink-0 items-center justify-center rounded-xl border transition-colors",
                   voiceActive
-                    ? "border-atomica-rose/40 bg-atomica-rose/14 text-atomica-rose"
+                    ? "border-atomica-rose/40 bg-atomica-rose/15 text-atomica-rose"
                     : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
                 )}
               >

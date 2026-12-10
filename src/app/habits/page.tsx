@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useId, useMemo, useState, type SubmitEvent } from "react";
 import { motion } from "framer-motion";
 import {
   Check,
@@ -93,7 +93,7 @@ export default function HabitsPage() {
     return { total, completed, pct, bestStreak };
   }, [state.habits]);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!title.trim() || !cue.trim()) return;
     const parsedMinutes = parseInt(targetLabel, 10);
@@ -120,7 +120,7 @@ export default function HabitsPage() {
     setEditCue(habit.cue);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingHabit) return;
     const parsedMinutes = parseInt(editTarget, 10);
@@ -145,7 +145,7 @@ export default function HabitsPage() {
           transition={{ delay: index * 0.03 }}
           className={cn(
             "atomica-card flex flex-col justify-between p-5 transition-colors",
-            habit.completed && "border-atomica-emerald/30"
+            habit.completed && "border-atomica-sage/32"
           )}
         >
           <div>
@@ -156,8 +156,8 @@ export default function HabitsPage() {
                     className={cn(
                       "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
                       habit.kind === "positive"
-                        ? "bg-atomica-emerald/14 text-atomica-emerald"
-                        : "bg-atomica-amber/14 text-atomica-amber"
+                        ? "bg-atomica-sage/14 text-atomica-sage"
+                        : "bg-atomica-ochre/16 text-atomica-ochre"
                     )}
                   >
                     {habit.kind === "positive" ? "Build" : "Reduce"}
@@ -193,7 +193,7 @@ export default function HabitsPage() {
                   className={cn(
                     "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all",
                     habit.completed
-                      ? "border-atomica-emerald bg-atomica-emerald text-white"
+                      ? "border-atomica-sage bg-atomica-sage text-white"
                       : "border-border bg-muted/50 text-muted-foreground hover:border-primary/40 hover:text-foreground"
                   )}
                 >
@@ -211,7 +211,7 @@ export default function HabitsPage() {
                   className={cn(
                     "flex size-5 items-center justify-center rounded-md border text-[10px] font-medium",
                     done
-                      ? "border-atomica-emerald/40 bg-atomica-emerald/18 text-atomica-emerald"
+                      ? "border-atomica-sage/40 bg-atomica-sage/18 text-atomica-sage"
                       : "border-border/70 bg-muted/40 text-muted-foreground"
                   )}
                 >
@@ -225,7 +225,7 @@ export default function HabitsPage() {
                 Best {habit.bestStreak}d
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                <Flame className="size-4 text-atomica-amber" />
+                <Flame className="size-4 text-atomica-terracotta" />
                 {habit.streak}d
               </span>
             </div>
@@ -441,7 +441,7 @@ export default function HabitsPage() {
             </div>
             <div className="rounded-2xl border border-border/70 bg-muted/35 p-3">
               <div className="text-[11px] text-muted-foreground">Daily rate</div>
-              <div className="mt-1 text-xl font-bold text-atomica-emerald tabular-nums">
+              <div className="mt-1 text-xl font-bold text-atomica-sage tabular-nums">
                 {stats.pct}%
               </div>
             </div>
@@ -503,7 +503,12 @@ export default function HabitsPage() {
 
           <div className="h-44 w-full min-w-0">
             {hydrated ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                initialDimension={{ width: 520, height: 176 }}
+              >
                 <BarChart
                   data={state.weeklyOverview}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
@@ -546,7 +551,7 @@ export default function HabitsPage() {
                   />
                   <Bar
                     dataKey="habitsPct"
-                    fill="var(--atomica-violet)"
+                    fill="var(--atomica-maroon)"
                     radius={[8, 8, 2, 2]}
                     barSize={28}
                   />
@@ -563,7 +568,7 @@ export default function HabitsPage() {
       {(kindFilter === "all" || kindFilter === "positive") && (
         <section aria-labelledby="positive-habits-heading" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Sprout className="size-4 text-atomica-emerald" />
+            <Sprout className="size-4 text-atomica-sage" />
             <h2
               id="positive-habits-heading"
               className="text-sm font-semibold tracking-wide text-foreground uppercase"
@@ -579,7 +584,7 @@ export default function HabitsPage() {
       {(kindFilter === "all" || kindFilter === "reduce") && (
         <section aria-labelledby="reduce-habits-heading" className="space-y-3">
           <div className="flex items-center gap-2">
-            <ShieldMinus className="size-4 text-atomica-amber" />
+            <ShieldMinus className="size-4 text-atomica-ochre" />
             <h2
               id="reduce-habits-heading"
               className="text-sm font-semibold tracking-wide text-foreground uppercase"
@@ -618,8 +623,8 @@ export default function HabitsPage() {
                   className={cn(
                     "rounded-full px-2.5 py-0.5 font-medium",
                     log.status === "Completed" || log.status === "Avoided"
-                      ? "bg-atomica-emerald/14 text-atomica-emerald"
-                      : "bg-atomica-amber/14 text-atomica-amber"
+                      ? "bg-atomica-sage/14 text-atomica-sage"
+                      : "bg-atomica-ochre/16 text-atomica-ochre"
                   )}
                 >
                   {log.status}

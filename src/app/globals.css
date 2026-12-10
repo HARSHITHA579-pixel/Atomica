@@ -8,8 +8,9 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-lora), Georgia, Cambria, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --font-heading: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-lora), Georgia, Cambria, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,12 +40,17 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-atomica-violet: var(--atomica-violet);
-  --color-atomica-purple: var(--atomica-purple);
-  --color-atomica-blue: var(--atomica-blue);
-  --color-atomica-emerald: var(--atomica-emerald);
-  --color-atomica-amber: var(--atomica-amber);
+
+  /* Semantic Atomica warm palette tokens */
+  --color-atomica-burgundy: var(--atomica-burgundy);
+  --color-atomica-maroon: var(--atomica-maroon);
+  --color-atomica-terracotta: var(--atomica-terracotta);
   --color-atomica-rose: var(--atomica-rose);
+  --color-atomica-beige: var(--atomica-beige);
+  --color-atomica-espresso: var(--atomica-espresso);
+  --color-atomica-sage: var(--atomica-sage);
+  --color-atomica-ochre: var(--atomica-ochre);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -57,111 +63,111 @@
   color-scheme: light;
   --radius: 0.75rem;
 
-  /* Light theme — warm off-white, clean white cards, soft lavender & pastel blue */
-  --background: #f7f5f2;
-  --foreground: #171923;
-  --card: #ffffff;
-  --card-elevated: #fcfbf9;
-  --card-foreground: #171923;
-  --popover: #ffffff;
-  --popover-foreground: #171923;
-  --primary: #6d4aff;
-  --primary-foreground: #ffffff;
-  --secondary: #ede9fe;
-  --secondary-foreground: #2e1f6b;
-  --muted: #efedf4;
-  --muted-foreground: #5c6175;
-  --accent: #e6efff;
-  --accent-foreground: #1d3a70;
-  --destructive: #d93855;
-  --border: rgba(23, 25, 35, 0.08);
-  --input: rgba(23, 25, 35, 0.14);
-  --ring: #6d4aff;
+  /* Light theme — warm ivory canvas, clean warm white cards, deep burgundy & espresso */
+  --background: #fbf8f5;
+  --foreground: #21191a;
+  --card: #fffefd;
+  --card-elevated: #f8f2ec;
+  --card-foreground: #21191a;
+  --popover: #fffefd;
+  --popover-foreground: #21191a;
+  --primary: #542b35;
+  --primary-foreground: #fcf8f5;
+  --secondary: #f3e8e2;
+  --secondary-foreground: #542b35;
+  --muted: #f4ede8;
+  --muted-foreground: #6b5655;
+  --accent: #efe1d9;
+  --accent-foreground: #46232b;
+  --destructive: #a63d3d;
+  --border: rgba(33, 25, 26, 0.09);
+  --input: rgba(33, 25, 26, 0.16);
+  --ring: #793f49;
 
-  --sidebar: #fbfaf8;
-  --sidebar-foreground: #171923;
-  --sidebar-primary: #6d4aff;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #efebfd;
-  --sidebar-accent-foreground: #322178;
-  --sidebar-border: rgba(23, 25, 35, 0.07);
-  --sidebar-ring: #6d4aff;
+  --sidebar: #f5efe9;
+  --sidebar-foreground: #21191a;
+  --sidebar-primary: #542b35;
+  --sidebar-primary-foreground: #fcf8f5;
+  --sidebar-accent: #ecded7;
+  --sidebar-accent-foreground: #542b35;
+  --sidebar-border: rgba(33, 25, 26, 0.08);
+  --sidebar-ring: #793f49;
 
-  --atomica-violet: #6d4aff;
-  --atomica-purple: #9b82ff;
-  --atomica-blue: #3f7ef2;
-  --atomica-emerald: #13966f;
-  --atomica-amber: #c97a1f;
-  --atomica-rose: #d93855;
+  --atomica-burgundy: #542b35;
+  --atomica-maroon: #793f49;
+  --atomica-terracotta: #a65f57;
+  --atomica-rose: #c58c7c;
+  --atomica-beige: #d9b9a7;
+  --atomica-espresso: #21191a;
+  --atomica-sage: #3b7457;
+  --atomica-ochre: #b56542;
 
-  --chart-1: #6d4aff;
-  --chart-2: #3f7ef2;
-  --chart-3: #13966f;
-  --chart-4: #a78bfa;
-  --chart-5: #d97706;
+  --chart-1: #542b35;
+  --chart-2: #a65f57;
+  --chart-3: #3b7457;
+  --chart-4: #c58c7c;
+  --chart-5: #d9b9a7;
 
-  --card-shadow: 0 1px 2px rgba(17, 19, 30, 0.04), 0 10px 28px -12px rgba(72, 58, 128, 0.08);
-  --card-shadow-hover: 0 4px 12px rgba(17, 19, 30, 0.05), 0 16px 36px -14px rgba(109, 74, 255, 0.14);
-  --ambient-glow-1: rgba(139, 92, 246, 0.08);
-  --ambient-glow-2: rgba(96, 165, 250, 0.08);
+  --card-shadow: 0 1px 2px rgba(33, 25, 26, 0.04), 0 8px 24px -14px rgba(84, 43, 53, 0.1);
+  --card-shadow-hover: 0 2px 6px rgba(33, 25, 26, 0.05), 0 14px 30px -14px rgba(84, 43, 53, 0.16);
 
   accent-color: var(--primary);
-  scrollbar-color: rgba(92, 97, 117, 0.35) transparent;
+  scrollbar-color: rgba(107, 86, 85, 0.35) transparent;
 }
 
 .dark {
   color-scheme: dark;
 
-  /* Dark theme (default) — deep midnight charcoal, elevated slate cards, subtle purple/violet/warm-blue */
-  --background: #0b0d14;
-  --foreground: #f2f4fa;
-  --card: #131722;
-  --card-elevated: #181d2c;
-  --card-foreground: #f2f4fa;
-  --popover: #171b29;
-  --popover-foreground: #f2f4fa;
-  --primary: #9378ff;
-  --primary-foreground: #0b0d14;
-  --secondary: #1b2031;
-  --secondary-foreground: #e5e8f4;
-  --muted: #191e2e;
-  --muted-foreground: #98a2b8;
-  --accent: #1c243a;
-  --accent-foreground: #dbe6ff;
-  --destructive: #f4667b;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.14);
-  --ring: #9d85ff;
+  /* Dark theme (default) — warm near-black espresso canvas, warm charcoal cards, burgundy & terracotta */
+  --background: #151011;
+  --foreground: #f5ede8;
+  --card: #21191a;
+  --card-elevated: #281f20;
+  --card-foreground: #f5ede8;
+  --popover: #261d1e;
+  --popover-foreground: #f5ede8;
+  --primary: #a65f57;
+  --primary-foreground: #fbf7f4;
+  --secondary: #2d2224;
+  --secondary-foreground: #efe3dc;
+  --muted: #281f21;
+  --muted-foreground: #c4ada3;
+  --accent: #382328;
+  --accent-foreground: #f2e2da;
+  --destructive: #d4736c;
+  --border: rgba(217, 185, 167, 0.11);
+  --input: rgba(217, 185, 167, 0.18);
+  --ring: #c58c7c;
 
-  --sidebar: #0e111b;
-  --sidebar-foreground: #f2f4fa;
-  --sidebar-primary: #9378ff;
-  --sidebar-primary-foreground: #0b0d14;
-  --sidebar-accent: rgba(147, 120, 255, 0.14);
-  --sidebar-accent-foreground: #ece8ff;
-  --sidebar-border: rgba(255, 255, 255, 0.07);
-  --sidebar-ring: #9d85ff;
+  --sidebar: #1a1314;
+  --sidebar-foreground: #f5ede8;
+  --sidebar-primary: #a65f57;
+  --sidebar-primary-foreground: #fbf7f4;
+  --sidebar-accent: rgba(121, 63, 73, 0.34);
+  --sidebar-accent-foreground: #f5e9e2;
+  --sidebar-border: rgba(217, 185, 167, 0.09);
+  --sidebar-ring: #c58c7c;
 
-  --atomica-violet: #9378ff;
-  --atomica-purple: #b8a5ff;
-  --atomica-blue: #65a2ff;
-  --atomica-emerald: #34d399;
-  --atomica-amber: #fbbf24;
-  --atomica-rose: #fb7185;
+  --atomica-burgundy: #542b35;
+  --atomica-maroon: #793f49;
+  --atomica-terracotta: #b86c63;
+  --atomica-rose: #c58c7c;
+  --atomica-beige: #d9b9a7;
+  --atomica-espresso: #21191a;
+  --atomica-sage: #6ea788;
+  --atomica-ochre: #d4896c;
 
-  --chart-1: #9378ff;
-  --chart-2: #65a2ff;
-  --chart-3: #34d399;
-  --chart-4: #c4b5fd;
-  --chart-5: #fbbf24;
+  --chart-1: #b86c63;
+  --chart-2: #c58c7c;
+  --chart-3: #6ea788;
+  --chart-4: #d9b9a7;
+  --chart-5: #793f49;
 
-  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 36px -16px rgba(0, 0, 0, 0.65);
-  --card-shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 42px -14px rgba(101, 162, 255, 0.14);
-  --ambient-glow-1: rgba(147, 120, 255, 0.11);
-  --ambient-glow-2: rgba(101, 162, 255, 0.09);
+  --card-shadow: 0 1px 0 rgba(217, 185, 167, 0.04) inset, 0 12px 30px -16px rgba(0, 0, 0, 0.6);
+  --card-shadow-hover: 0 1px 0 rgba(217, 185, 167, 0.07) inset, 0 16px 36px -14px rgba(0, 0, 0, 0.72);
 
   accent-color: var(--primary);
-  scrollbar-color: rgba(152, 162, 184, 0.28) transparent;
+  scrollbar-color: rgba(217, 185, 167, 0.25) transparent;
 }
 
 @layer base {
@@ -175,10 +181,6 @@
 
   body {
     @apply bg-background text-foreground;
-    background-image:
-      radial-gradient(60% 45% at 18% 0%, var(--ambient-glow-1), transparent 70%),
-      radial-gradient(50% 40% at 88% 12%, var(--ambient-glow-2), transparent 72%);
-    background-attachment: fixed;
   }
 
   :where(a:any-link, button, input, textarea, select, [tabindex]):focus-visible {
@@ -187,17 +189,21 @@
   }
 }
 
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
 .atomica-card {
-  border-radius: 20px;
+  border-radius: 18px;
   background-color: var(--card);
   border: 1px solid var(--border);
   box-shadow: var(--card-shadow);
-  transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+  transition: box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .atomica-card-interactive:hover {
   box-shadow: var(--card-shadow-hover);
-  border-color: color-mix(in oklab, var(--primary) 26%, var(--border));
+  border-color: color-mix(in oklab, var(--atomica-rose) 32%, var(--border));
 }
 
 .tabular-nums {

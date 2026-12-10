@@ -86,13 +86,24 @@ export function generateCompanionReply(
   const totalCount = state.habits.length;
   const score = state.energy.score;
   const pendingHabit = state.habits.find((h) => !h.completed);
+  const recentMessages = state.chatMessages.slice(-4);
+  const lastCompanionText =
+    recentMessages
+      .slice()
+      .reverse()
+      .find((m) => m.sender === "companion")
+      ?.text.toLowerCase() ?? "";
+  const isStructured = state.user.companionTone === "structured";
+  const topGoal = state.memory.goals[0];
 
   if (lower.includes("understand my day") || lower.includes("my day")) {
     return {
       id: `msg_${Date.now()}`,
       sender: "companion",
       timestamp: "Just now",
-      text: `Looking at today as a whole, ${state.user.firstName}, you actually protected what mattered most: your morning clarity block and a midday movement reset. Even if the evening still has two open items, your estimated energy is holding steady at ${score}/100.`,
+      text: isStructured
+        ? `Summary for today, ${state.user.firstName}: ${completedCount}/${totalCount} habits complete, estimated energy ${score}/100, and morning focus stayed steady with low context switching.`
+        : `Looking at today as a whole, ${state.user.firstName}, you actually protected what mattered most: your morning clarity block and a midday movement reset. Even if the evening still has open items, your estimated energy is holding steady at ${score}/100.`,
       suggestedFollowUp: "What should I improve tomorrow?",
       structuredCard: {
         title: "Daily Synthesis",
@@ -114,7 +125,9 @@ export function generateCompanionReply(
       id: `msg_${Date.now()}`,
       sender: "companion",
       timestamp: "Just now",
-      text: `Consistency rarely breaks from lack of motivation — it usually breaks when a habit stays full-sized on a heavy day. When energy dips below 72, shrink "${pendingHabit?.title ?? "your evening routine"}" down to its 2-minute version so you still cast a vote for your identity without draining yourself.`,
+      text: isStructured
+        ? `Consistency drops when friction stays high on low-energy days. Shrink "${pendingHabit?.title ?? "your evening routine"}" to a 2-minute version to keep the chain unbroken.`
+        : `Consistency rarely breaks from lack of motivation — it usually breaks when a habit stays full-sized on a heavy day. When energy dips below 72, shrink "${pendingHabit?.title ?? "your evening routine"}" down to its 2-minute version so you still cast a vote for your identity without draining yourself.`,
       suggestedFollowUp: "What should I improve tomorrow?",
       structuredCard: {
         title: "The 2-Minute Consistency Rule",
@@ -172,11 +185,46 @@ export function generateCompanionReply(
     };
   }
 
+  // Contextual follow-ups referencing recent messages or remembered goals
+  if (
+    (lower.includes("more") || lower.includes("how") || lower.includes("why") || lower.includes("yes")) &&
+    (lastCompanionText.includes("morning") || lastCompanionText.includes("walk"))
+  ) {
+    return {
+      id: `msg_${Date.now()}`,
+      sender: "companion",
+      timestamp: "Just now",
+      text: `Building on what we just noticed: tying that 10-minute reset directly to finishing lunch removes decision fatigue. ${topGoal ? `It also directly supports your goal to "${topGoal.toLowerCase()}".` : ""}`,
+      suggestedFollowUp: "Help me understand my day.",
+    };
+  }
+
+  if (lower.includes("goal") || lower.includes("sleep") || lower.includes("energy")) {
+    return {
+      id: `msg_${Date.now()}`,
+      sender: "companion",
+      timestamp: "Just now",
+      text: `Right now I'm keeping ${state.memory.goals.length} active goals in mind for you — starting with "${topGoal ?? "protecting morning focus"}". With your estimated energy around ${score}/100, protecting your 10:15 PM wind-down is the cleanest way to set up tomorrow.`,
+      suggestedFollowUp: "What should I improve tomorrow?",
+      structuredCard: {
+        title: "Goal & Energy Alignment",
+        badge: "Memory Context",
+        summary: state.energy.aiObservation,
+        metrics: [
+          { label: "Active Goals", value: `${state.memory.goals.length}` },
+          { label: "Sleep Contributor", value: state.energy.contributors[0]?.metric ?? "7h 42m" },
+        ],
+        actionLabel: "Explore Energy Intelligence",
+        actionHref: "/energy",
+      },
+    };
+  }
+
   return {
     id: `msg_${Date.now()}`,
     sender: "companion",
     timestamp: "Just now",
-    text: `I'm right here with you, ${state.user.firstName}. You're holding an estimated energy score of ${score}/100 with ${completedCount} of ${totalCount} habits completed today. Would you like to unpack a pattern from this week or keep tonight simple with a quick reflection?`,
+    text: `I'm right here with you, ${state.user.firstName}. You're holding an estimated energy score of ${score}/100 with ${completedCount} of ${totalCount} habits completed today. Would you like to unpack a pattern from this week or keep tonight simple with one small adjustment?`,
     suggestedFollowUp: "Why am I struggling with consistency?",
   };
 }
@@ -189,7 +237,10 @@ export function buildJournalEntry(
   tags: string[] = []
 ): JournalEntry {
   const now = new Date();
-  const dateKey = now.toISOString().slice(0, 10);
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const dateKey = `${yyyy}-${mm}-${dd}`;
   return {
     id: `jrn_${Date.now()}`,
     dateKey,

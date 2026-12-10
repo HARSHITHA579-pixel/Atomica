@@ -21,20 +21,15 @@ export function AiCompanionInsightCard() {
     <motion.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: 0.1, ease: "easeOut" }}
+      transition={{ duration: 0.3, delay: 0.08, ease: "easeOut" }}
       aria-labelledby="ai-insight-heading"
       className="atomica-card atomica-card-interactive relative overflow-hidden p-5 sm:p-6"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-12 -right-12 size-44 rounded-full bg-gradient-to-br from-atomica-violet/20 to-atomica-blue/15 blur-2xl"
-      />
-
       <div className="relative z-10 flex h-full flex-col justify-between gap-5">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
                 <Sparkles className="size-4" />
               </span>
               <span className="text-xs font-semibold tracking-wide text-primary uppercase">
@@ -48,7 +43,7 @@ export function AiCompanionInsightCard() {
 
           <h2
             id="ai-insight-heading"
-            className="text-lg leading-snug font-semibold tracking-tight text-foreground"
+            className="font-editorial text-lg leading-snug font-semibold tracking-tight text-foreground"
           >
             &ldquo;{insight.headline}&rdquo;
           </h2>
@@ -62,7 +57,7 @@ export function AiCompanionInsightCard() {
           <Button
             type="button"
             onClick={handleTalkToCompanion}
-            className="h-10 rounded-xl bg-gradient-to-r from-atomica-violet to-atomica-blue px-4 text-sm font-medium text-white shadow-sm transition-opacity hover:opacity-92"
+            className="h-10 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-atomica-maroon hover:text-[#fbf7f4]"
           >
             <MessageCircleHeart className="size-4" />
             Talk to AI Companion

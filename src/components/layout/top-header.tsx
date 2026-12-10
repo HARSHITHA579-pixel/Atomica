@@ -35,8 +35,8 @@ export function TopHeader({
     formattedDate: string;
     lineIdx: number;
   }>({
-    greeting: "Good evening",
-    formattedDate: "Wednesday, December 9",
+    greeting: "Good afternoon",
+    formattedDate: "Thursday, December 10",
     lineIdx: 0,
   });
 
@@ -101,7 +101,7 @@ export function TopHeader({
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {dateInfo.formattedDate}
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[1.75rem]">
+          <h1 className="font-editorial text-2xl font-semibold tracking-tight text-foreground sm:text-[1.85rem]">
             {pageTitle ?? `${dateInfo.greeting}, ${state.user.firstName}`}
           </h1>
           <p className="max-w-xl text-sm text-muted-foreground">
@@ -124,7 +124,7 @@ export function TopHeader({
             {unreadCount > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-2.5 right-2.5 size-2 rounded-full bg-atomica-violet ring-2 ring-card"
+                className="absolute top-2.5 right-2.5 size-2 rounded-full bg-atomica-terracotta ring-2 ring-card"
               />
             )}
           </button>
@@ -138,7 +138,7 @@ export function TopHeader({
                 transition={{ duration: 0.16 }}
                 role="dialog"
                 aria-label="Notifications"
-                className="absolute right-0 z-40 mt-2 w-80 rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl"
+                className="absolute right-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl"
               >
                 <div className="mb-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -193,8 +193,8 @@ export function TopHeader({
           aria-label={`Profile settings for ${state.user.fullName}`}
           className="flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pr-3 pl-1 shadow-xs transition-colors hover:bg-secondary/70"
         >
-          <Avatar className="size-8 ring-1 ring-primary/30">
-            <AvatarFallback className="bg-gradient-to-br from-atomica-violet to-atomica-blue text-xs font-semibold text-white">
+          <Avatar className="size-8 ring-1 ring-atomica-rose/35">
+            <AvatarFallback className="bg-atomica-burgundy text-xs font-semibold text-[#fbf7f4]">
               {state.user.initials}
             </AvatarFallback>
           </Avatar>

@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { INITIAL_ATOMICA_STATE } from "@/data/mock-data";
@@ -62,6 +63,8 @@ interface AtomicaContextValue {
   ) => void;
   respondToImprovement: (id: string, status: "accepted" | "dismissed") => void;
   sendCompanionMessage: (text: string) => void;
+  clearCompanionThread: () => void;
+  isCompanionTyping: boolean;
   updateContributorScore: (
     id: "sleep" | "work" | "exercise" | "rest",
     score: number
@@ -110,6 +113,14 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   const [draftCompanionPrompt, setDraftCompanionPrompt] = useState<string | null>(
     null
   );
+  const [isCompanionTyping, setIsCompanionTyping] = useState(false);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const loadedState = atomicaService.loadState();
@@ -215,9 +226,28 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
               }
             : d
         );
+        const toggledHabit = habits.find((h) => h.id === habitId);
+        const habitHistory =
+          toggledHabit && toggledHabit.completed
+            ? [
+                {
+                  id: `hh_${Date.now()}`,
+                  habitTitle: toggledHabit.title,
+                  kind: toggledHabit.kind,
+                  dateLabel: "Just now",
+                  status:
+                    toggledHabit.kind === "reduce"
+                      ? ("Avoided" as const)
+                      : ("Completed" as const),
+                  note: toggledHabit.cue,
+                },
+                ...prev.habitHistory.slice(0, 11),
+              ]
+            : prev.habitHistory;
         return {
           ...prev,
           habits,
+          habitHistory,
           energy: {
             ...prev.energy,
             score: newScore,
@@ -316,22 +346,51 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
     (text: string) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      updateAndPersist((prev) => {
-        const userMsg = {
-          id: `msg_${Date.now()}_u`,
-          sender: "user" as const,
-          text: trimmed,
-          timestamp: "Just now",
-        };
-        const aiMsg = generateCompanionReply(trimmed, prev);
-        return {
-          ...prev,
-          chatMessages: [...prev.chatMessages, userMsg, aiMsg],
-        };
-      });
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+
+      const userMsg = {
+        id: `msg_${Date.now()}_u`,
+        sender: "user" as const,
+        text: trimmed,
+        timestamp: "Just now",
+      };
+
+      updateAndPersist((prev) => ({
+        ...prev,
+        chatMessages: [...prev.chatMessages, userMsg],
+      }));
+
+      setIsCompanionTyping(true);
+      typingTimerRef.current = setTimeout(() => {
+        updateAndPersist((prev) => {
+          const aiMsg = generateCompanionReply(trimmed, prev);
+          return {
+            ...prev,
+            chatMessages: [...prev.chatMessages, aiMsg],
+          };
+        });
+        setIsCompanionTyping(false);
+      }, 550);
     },
     [updateAndPersist]
   );
+
+  const clearCompanionThread = useCallback(() => {
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    setIsCompanionTyping(false);
+    updateAndPersist((prev) => ({
+      ...prev,
+      chatMessages: [
+        {
+          id: `msg_reset_${Date.now()}`,
+          sender: "companion",
+          timestamp: "Just now",
+          text: `Fresh space, ${prev.user.firstName}. Whenever you're ready, tell me how your day feels or pick a starter below.`,
+          suggestedFollowUp: "Help me understand my day.",
+        },
+      ],
+    }));
+  }, [updateAndPersist]);
 
   const updateContributorScore = useCallback(
     (id: "sleep" | "work" | "exercise" | "rest", score: number) => {
@@ -429,6 +488,8 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       addJournalEntry,
       respondToImprovement,
       sendCompanionMessage,
+      clearCompanionThread,
+      isCompanionTyping,
       updateContributorScore,
       updateUser,
       updateMemory,
@@ -451,6 +512,8 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       addJournalEntry,
       respondToImprovement,
       sendCompanionMessage,
+      clearCompanionThread,
+      isCompanionTyping,
       updateContributorScore,
       updateUser,
       updateMemory,

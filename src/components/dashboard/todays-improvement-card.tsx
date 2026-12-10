@@ -16,19 +16,14 @@ export function TodaysImprovementCard() {
     <motion.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: 0.16, ease: "easeOut" }}
+      transition={{ duration: 0.3, delay: 0.12, ease: "easeOut" }}
       aria-labelledby="todays-improvement-heading"
       className="atomica-card relative overflow-hidden p-5 sm:p-6"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-12 -right-12 size-36 rounded-full bg-atomica-emerald/10 blur-2xl"
-      />
-
       <div className="relative z-10 flex h-full flex-col justify-between gap-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-atomica-purple/15 text-atomica-purple ring-1 ring-atomica-purple/25">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
               <Compass className="size-[18px]" />
             </span>
             <div>
@@ -45,7 +40,7 @@ export function TodaysImprovementCard() {
           </div>
 
           {activeItem && !allDismissed && (
-            <span className="rounded-full bg-atomica-violet/12 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
               {activeItem.expectedLift}
             </span>
           )}
@@ -99,7 +94,7 @@ export function TodaysImprovementCard() {
               {activeItem.status === "accepted" ? (
                 <div
                   role="status"
-                  className="flex items-center justify-between gap-3 rounded-xl border border-atomica-emerald/30 bg-atomica-emerald/10 px-3.5 py-2.5 text-xs font-medium text-atomica-emerald"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-atomica-sage/30 bg-atomica-sage/10 px-3.5 py-2.5 text-xs font-medium text-atomica-sage"
                 >
                   <span className="flex items-center gap-2">
                     <Sparkles className="size-4 shrink-0" />

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 
@@ -23,6 +23,15 @@ export function JournalCalendar({
   onSelectDate,
   onChangeMonth,
 }: JournalCalendarProps) {
+  const [todayKey, setTodayKey] = useState("2026-12-10");
+
+  useEffect(() => {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    setTodayKey(`${yyyy}-${mm}-${dd}`);
+  }, []);
   const { monthLabel, cells } = useMemo(() => {
     const firstDay = new Date(year, month, 1);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -100,7 +109,7 @@ export function JournalCalendar({
           }
           const hasEntry = entryDates.has(cell.dateKey);
           const isSelected = selectedDate === cell.dateKey;
-          const isToday = cell.dateKey === "2026-12-09";
+          const isToday = cell.dateKey === todayKey;
 
           return (
             <button
@@ -126,7 +135,7 @@ export function JournalCalendar({
                   aria-hidden="true"
                   className={cn(
                     "mt-0.5 size-1 rounded-full",
-                    isSelected ? "bg-primary-foreground" : "bg-atomica-violet"
+                    isSelected ? "bg-primary-foreground" : "bg-atomica-terracotta"
                   )}
                 />
               )}

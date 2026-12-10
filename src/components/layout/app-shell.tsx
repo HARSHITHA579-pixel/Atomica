@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopHeader } from "@/components/layout/top-header";
 
@@ -57,7 +57,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const meta = PAGE_META[pathname] ?? {};
 
   return (
-    <div className="flex min-h-dvh w-full">
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-dvh w-full overflow-x-clip">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -120,10 +121,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             pageSubtitle={meta.subtitle}
           />
           <main id="main-content" tabIndex={-1} className="outline-none">
-            {children}
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+            >
+              {children}
+            </motion.div>
           </main>
         </div>
       </div>
     </div>
+    </MotionConfig>
   );
 }

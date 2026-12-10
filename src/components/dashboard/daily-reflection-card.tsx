@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight, BookHeart, Check, Mic, Send } from "lucide-react";
@@ -30,15 +30,23 @@ export function DailyReflectionCard() {
   const [voiceActive, setVoiceActive] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const textareaId = useId();
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
+
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!text.trim()) return;
     addJournalEntry(text, selectedMood, voiceActive);
     setText("");
     setVoiceActive(false);
     setJustSaved(true);
-    setTimeout(() => setJustSaved(false), 3200);
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => setJustSaved(false), 3200);
   };
 
   const latestEntry = state.journalEntries[0];
@@ -53,7 +61,7 @@ export function DailyReflectionCard() {
     >
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-atomica-blue/14 text-atomica-blue ring-1 ring-atomica-blue/25">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
             <BookHeart className="size-[18px]" />
           </span>
           <div>
@@ -165,7 +173,7 @@ export function DailyReflectionCard() {
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="flex items-center gap-2 rounded-xl border border-atomica-emerald/30 bg-atomica-emerald/10 px-3 py-2 text-xs font-medium text-atomica-emerald"
+              className="flex items-center gap-2 rounded-xl border border-atomica-sage/30 bg-atomica-sage/10 px-3 py-2 text-xs font-medium text-atomica-sage"
             >
               <Check className="size-4 shrink-0" />
               Reflection saved to My Journal.

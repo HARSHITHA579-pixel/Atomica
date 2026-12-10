@@ -150,7 +150,6 @@ export function Sidebar({
 
             const linkEl = (
               <Link
-                key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 onClick={isMobile ? onCloseMobile : undefined}
@@ -188,7 +187,7 @@ export function Sidebar({
                   <span className="relative z-10 truncate">{item.label}</span>
                 )}
                 {!effectiveCollapsed && item.href === "/companion" && (
-                  <span className="relative z-10 ml-auto inline-flex items-center rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                  <span className="relative z-10 ml-auto inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">
                     Aura
                   </span>
                 )}
@@ -204,7 +203,7 @@ export function Sidebar({
               );
             }
 
-            return linkEl;
+            return <React.Fragment key={item.href}>{linkEl}</React.Fragment>;
           })}
         </nav>
       </div>
@@ -217,12 +216,12 @@ export function Sidebar({
           href="/settings"
           onClick={isMobile && mobileOpen ? onCloseMobile : undefined}
           className={cn(
-            "flex items-center gap-3 rounded-2xl border border-border/70 bg-card/70 p-2.5 transition-colors hover:bg-secondary/60",
+            "flex items-center gap-3 rounded-2xl border border-border/75 bg-card/85 p-2.5 transition-colors hover:bg-secondary/60",
             effectiveCollapsed && "justify-center p-2"
           )}
         >
-          <Avatar className="size-9 shrink-0 ring-2 ring-primary/25">
-            <AvatarFallback className="bg-gradient-to-br from-atomica-violet to-atomica-blue text-xs font-semibold text-white">
+          <Avatar className="size-9 shrink-0 ring-1 ring-atomica-rose/35">
+            <AvatarFallback className="bg-atomica-burgundy text-xs font-semibold text-[#fbf7f4]">
               {state.user.initials}
             </AvatarFallback>
           </Avatar>
@@ -232,7 +231,7 @@ export function Sidebar({
                 <p className="truncate text-sm font-semibold text-foreground">
                   {state.user.fullName}
                 </p>
-                <span className="shrink-0 rounded-full bg-atomica-emerald/15 px-1.5 py-0.5 text-[10px] font-semibold text-atomica-emerald tabular-nums">
+                <span className="shrink-0 rounded-full bg-atomica-sage/15 px-1.5 py-0.5 text-[10px] font-semibold text-atomica-sage tabular-nums">
                   {state.user.streakDays}d
                 </span>
               </div>

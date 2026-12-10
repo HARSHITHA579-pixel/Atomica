@@ -21,7 +21,7 @@ export function AuraAvatar({
     <div
       aria-hidden="true"
       className={cn(
-        "relative flex shrink-0 items-center justify-center bg-gradient-to-br from-atomica-violet via-atomica-purple to-atomica-blue text-white shadow-sm ring-1 ring-white/15",
+        "relative flex shrink-0 items-center justify-center bg-gradient-to-br from-atomica-burgundy via-atomica-maroon to-atomica-terracotta text-[#fbf7f4] shadow-xs ring-1 ring-atomica-rose/30",
         dim,
         className
       )}
@@ -29,29 +29,29 @@ export function AuraAvatar({
       <svg
         viewBox="0 0 28 28"
         fill="none"
-        className="size-[62%]"
+        className="size-[60%]"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <circle cx="14" cy="14" r="4.2" fill="currentColor" fillOpacity="0.95" />
+        <circle cx="14" cy="14" r="4" fill="currentColor" fillOpacity="0.95" />
         <ellipse
           cx="14"
           cy="14"
           rx="10"
-          ry="4.5"
+          ry="4.4"
           transform="rotate(-28 14 14)"
           stroke="currentColor"
-          strokeOpacity="0.85"
-          strokeWidth="1.5"
+          strokeOpacity="0.82"
+          strokeWidth="1.45"
         />
         <ellipse
           cx="14"
           cy="14"
           rx="10"
-          ry="4.5"
+          ry="4.4"
           transform="rotate(34 14 14)"
           stroke="currentColor"
-          strokeOpacity="0.55"
-          strokeWidth="1.3"
+          strokeOpacity="0.52"
+          strokeWidth="1.25"
         />
       </svg>
     </div>

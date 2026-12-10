@@ -46,7 +46,7 @@ export function UserMemoryPanel() {
         {/* Current Goals */}
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Target className="size-3.5 text-atomica-violet" />
+            <Target className="size-3.5 text-atomica-terracotta" />
             <span>Current goals</span>
           </div>
           <ul className="space-y-1.5">
@@ -64,7 +64,7 @@ export function UserMemoryPanel() {
         {/* Known Preferences */}
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <HeartHandshake className="size-3.5 text-atomica-blue" />
+            <HeartHandshake className="size-3.5 text-atomica-rose" />
             <span>Known preferences</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -82,7 +82,7 @@ export function UserMemoryPanel() {
         {/* Recurring Patterns */}
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Repeat className="size-3.5 text-atomica-emerald" />
+            <Repeat className="size-3.5 text-atomica-sage" />
             <span>Recurring patterns</span>
           </div>
           <ul className="space-y-1.5">
@@ -91,7 +91,7 @@ export function UserMemoryPanel() {
                 key={pat}
                 className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
               >
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-atomica-emerald" />
+                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-atomica-sage" />
                 <span>{pat}</span>
               </li>
             ))}
@@ -102,17 +102,13 @@ export function UserMemoryPanel() {
       {/* Active Improvement */}
       {activeImprovement && (
         <div className="atomica-card relative overflow-hidden p-5">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full bg-atomica-violet/15 blur-2xl"
-          />
           <div className="relative z-10 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <Compass className="size-3.5" />
                 Active improvement
               </span>
-              <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-semibold text-primary">
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">
                 {activeImprovement.expectedLift}
               </span>
             </div>
@@ -125,7 +121,7 @@ export function UserMemoryPanel() {
             </p>
 
             {activeImprovement.status === "accepted" ? (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-atomica-emerald/14 px-3 py-1 text-xs font-medium text-atomica-emerald">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-atomica-sage/14 px-3 py-1 text-xs font-medium text-atomica-sage">
                 <Check className="size-3.5" />
                 Accepted for today
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import {
   Bell,
   Brain,
@@ -29,6 +29,7 @@ import type { ThemePreference } from "@/types/atomica";
 export default function SettingsPage() {
   const {
     state,
+    hydrated,
     themePreference,
     resolvedTheme,
     setThemePreference,
@@ -44,6 +45,27 @@ export default function SettingsPage() {
   const [companionName, setCompanionName] = useState(state.user.companionName);
   const [newGoal, setNewGoal] = useState("");
   const [savedBanner, setSavedBanner] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setFullName(state.user.fullName);
+    setFirstName(state.user.firstName);
+    setRoleOrFocus(state.user.roleOrFocus);
+    setCompanionName(state.user.companionName);
+  }, [
+    hydrated,
+    state.user.fullName,
+    state.user.firstName,
+    state.user.roleOrFocus,
+    state.user.companionName,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   const fullNameId = useId();
   const firstNameId = useId();
@@ -53,7 +75,7 @@ export default function SettingsPage() {
   const eveningTimeId = useId();
   const newGoalId = useId();
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     updateUser({
       fullName: fullName.trim() || state.user.fullName,
@@ -62,10 +84,11 @@ export default function SettingsPage() {
       companionName: companionName.trim() || state.user.companionName,
     });
     setSavedBanner(true);
-    setTimeout(() => setSavedBanner(false), 2600);
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => setSavedBanner(false), 2600);
   };
 
-  const handleAddGoal = (e: React.FormEvent) => {
+  const handleAddGoal = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!newGoal.trim()) return;
     updateMemory({ goals: [...state.memory.goals, newGoal.trim()] });
@@ -99,14 +122,14 @@ export default function SettingsPage() {
   }[] = [
     {
       id: "dark",
-      label: "Midnight Dark",
-      desc: "Default charcoal & calm violet accents",
+      label: "Espresso Dark",
+      desc: "Default warm espresso charcoal & burgundy accents",
       icon: Moon,
     },
     {
       id: "light",
-      label: "Warm Light",
-      desc: "Soft off-white linen & lavender hues",
+      label: "Warm Ivory",
+      desc: "Clean ivory canvas with burgundy & dusty rose",
       icon: Sun,
     },
     {
@@ -123,8 +146,8 @@ export default function SettingsPage() {
       <section className="atomica-card p-5 sm:p-6" aria-labelledby="profile-heading">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Avatar className="size-12 ring-2 ring-primary/25">
-              <AvatarFallback className="bg-gradient-to-br from-atomica-violet to-atomica-blue text-sm font-semibold text-white">
+            <Avatar className="size-12 ring-1 ring-atomica-rose/35">
+              <AvatarFallback className="bg-atomica-burgundy text-sm font-semibold text-[#fbf7f4]">
                 {state.user.initials}
               </AvatarFallback>
             </Avatar>
@@ -197,7 +220,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex items-center justify-between pt-1">
-            <div className="text-xs font-medium text-atomica-emerald" role="status">
+            <div className="text-xs font-medium text-atomica-sage" role="status">
               {savedBanner && "Profile preferences saved locally."}
             </div>
             <Button type="submit" className="rounded-xl">
@@ -602,7 +625,7 @@ export default function SettingsPage() {
         <section className="atomica-card flex flex-col justify-between p-5 sm:p-6" aria-labelledby="account-heading">
           <div>
             <div className="flex items-center gap-2">
-              <ShieldCheck className="size-4 text-atomica-emerald" />
+              <ShieldCheck className="size-4 text-atomica-sage" />
               <h2 id="account-heading" className="text-base font-semibold text-foreground">
                 Account Settings
               </h2>
@@ -610,7 +633,7 @@ export default function SettingsPage() {
             <dl className="mt-3 space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <dt className="text-muted-foreground">Workspace mode</dt>
-                <dd className="font-semibold text-atomica-emerald">
+                <dd className="font-semibold text-atomica-sage">
                   Local Preview (API-ready)
                 </dd>
               </div>

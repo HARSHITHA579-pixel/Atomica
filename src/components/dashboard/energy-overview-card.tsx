@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "cn";
+import { EnergyRingGauge } from "@/components/energy/energy-ring-gauge";
 import { Badge } from "@/components/ui/badge";
 import { useAtomica } from "@/context/atomica-context";
 import type { EnergyContributor } from "@/types/atomica";
@@ -34,20 +35,15 @@ const CONTRIBUTOR_ICONS: Record<EnergyContributor["id"], React.ElementType> = {
 };
 
 const CONTRIBUTOR_COLORS: Record<EnergyContributor["id"], string> = {
-  sleep: "var(--atomica-violet)",
-  work: "var(--atomica-blue)",
-  exercise: "var(--atomica-emerald)",
-  rest: "var(--atomica-purple)",
+  sleep: "var(--atomica-maroon)",
+  work: "var(--atomica-terracotta)",
+  exercise: "var(--atomica-sage)",
+  rest: "var(--atomica-rose)",
 };
 
 export function EnergyOverviewCard() {
   const { state, hydrated } = useAtomica();
   const { energy } = state;
-
-  const radius = 72;
-  const circumference = 2 * Math.PI * radius;
-  const clampedScore = Math.max(0, Math.min(100, energy.score));
-  const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
   return (
     <motion.section
@@ -57,16 +53,6 @@ export function EnergyOverviewCard() {
       aria-labelledby="energy-overview-heading"
       className="atomica-card relative overflow-hidden p-5 sm:p-7"
     >
-      {/* Subtle ambient glow behind the hero gauge */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full bg-atomica-violet/12 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 bottom-0 size-64 rounded-full bg-atomica-blue/10 blur-3xl"
-      />
-
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-6">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/20">
@@ -88,7 +74,7 @@ export function EnergyOverviewCard() {
         <div className="flex items-center gap-2">
           <Badge
             variant="secondary"
-            className="gap-1.5 rounded-full border border-atomica-emerald/25 bg-atomica-emerald/12 px-3 py-1 text-xs font-medium text-atomica-emerald"
+            className="gap-1.5 rounded-full border border-atomica-sage/30 bg-atomica-sage/12 px-3 py-1 text-xs font-medium text-atomica-sage"
           >
             <Zap className="size-3.5" />
             {energy.status}
@@ -107,83 +93,11 @@ export function EnergyOverviewCard() {
       <div className="relative z-10 grid grid-cols-1 gap-7 lg:grid-cols-12 lg:items-center">
         {/* Circular Orbital Energy Gauge */}
         <div className="flex flex-col items-center justify-center lg:col-span-4">
-          <div className="relative flex size-48 items-center justify-center">
-            <svg
-              viewBox="0 0 180 180"
-              className="size-full -rotate-90"
-              role="img"
-              aria-label={`Current energy score ${clampedScore} out of 100, status ${energy.status}`}
-            >
-              <defs>
-                <linearGradient
-                  id="energy-ring-gradient"
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="100%"
-                >
-                  <stop offset="0%" stopColor="var(--atomica-violet)" />
-                  <stop offset="55%" stopColor="var(--atomica-purple)" />
-                  <stop offset="100%" stopColor="var(--atomica-blue)" />
-                </linearGradient>
-              </defs>
-
-              {/* Soft outer orbital halo */}
-              <circle
-                cx="90"
-                cy="90"
-                r="82"
-                fill="none"
-                stroke="currentColor"
-                strokeOpacity="0.06"
-                strokeDasharray="3 6"
-                strokeWidth="1.2"
-              />
-
-              {/* Background track */}
-              <circle
-                cx="90"
-                cy="90"
-                r={radius}
-                fill="none"
-                stroke="currentColor"
-                strokeOpacity="0.1"
-                strokeWidth="12"
-              />
-
-              {/* Progress arc */}
-              <motion.circle
-                cx="90"
-                cy="90"
-                r={radius}
-                fill="none"
-                stroke="url(#energy-ring-gradient)"
-                strokeWidth="12"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                initial={{ strokeDashoffset: circumference }}
-                animate={{ strokeDashoffset }}
-                transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </svg>
-
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                Energy
-              </span>
-              <div className="flex items-baseline gap-0.5">
-                <span className="text-4xl font-bold tracking-tight text-foreground tabular-nums">
-                  {clampedScore}
-                </span>
-                <span className="text-sm font-medium text-muted-foreground">
-                  /100
-                </span>
-              </div>
-              <span className="mt-1 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary">
-                Peak {energy.peakWindow.split("–")[0].trim()}
-              </span>
-            </div>
-          </div>
+          <EnergyRingGauge
+            score={energy.score}
+            statusLabel={`Peak ${energy.peakWindow.split("–")[0].trim()}`}
+            ariaLabel={`Current energy score ${energy.score} out of 100, status ${energy.status}`}
+          />
 
           <p className="mt-2 max-w-[230px] text-center text-xs leading-relaxed text-muted-foreground">
             {energy.summary}
@@ -203,7 +117,7 @@ export function EnergyOverviewCard() {
             </div>
             <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-atomica-violet" />
+                <span className="size-2 rounded-full bg-atomica-terracotta" />
                 Today
               </span>
               <span className="flex items-center gap-1.5">
@@ -215,7 +129,12 @@ export function EnergyOverviewCard() {
 
           <div className="h-44 w-full min-w-0">
             {hydrated ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                initialDimension={{ width: 520, height: 176 }}
+              >
                 <AreaChart
                   data={energy.hourly}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
@@ -230,12 +149,12 @@ export function EnergyOverviewCard() {
                     >
                       <stop
                         offset="5%"
-                        stopColor="var(--atomica-violet)"
-                        stopOpacity={0.38}
+                        stopColor="var(--atomica-terracotta)"
+                        stopOpacity={0.32}
                       />
                       <stop
                         offset="95%"
-                        stopColor="var(--atomica-blue)"
+                        stopColor="var(--atomica-rose)"
                         stopOpacity={0.02}
                       />
                     </linearGradient>
@@ -297,12 +216,12 @@ export function EnergyOverviewCard() {
                   <Area
                     type="monotone"
                     dataKey="energy"
-                    stroke="var(--atomica-violet)"
+                    stroke="var(--atomica-terracotta)"
                     strokeWidth={2.5}
                     fill="url(#energyAreaGrad)"
                     activeDot={{
                       r: 5,
-                      fill: "var(--atomica-blue)",
+                      fill: "var(--atomica-rose)",
                       stroke: "var(--card)",
                       strokeWidth: 2,
                     }}
@@ -347,11 +266,11 @@ export function EnergyOverviewCard() {
                   className={cn(
                     "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
                     item.polarity === "positive" &&
-                      "bg-atomica-emerald/15 text-atomica-emerald",
+                      "bg-atomica-sage/15 text-atomica-sage",
                     item.polarity === "neutral" &&
-                      "bg-atomica-blue/15 text-atomica-blue",
+                      "bg-secondary text-secondary-foreground",
                     item.polarity === "drain" &&
-                      "bg-atomica-amber/15 text-atomica-amber"
+                      "bg-atomica-ochre/16 text-atomica-ochre"
                   )}
                 >
                   {item.impactDelta}

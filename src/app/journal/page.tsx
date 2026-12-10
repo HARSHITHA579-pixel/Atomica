@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type SubmitEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -127,7 +127,7 @@ export default function JournalPage() {
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!draft.trim()) return;
     addJournalEntry(draft, draftMood, voicePreview, selectedTags);
@@ -145,10 +145,6 @@ export default function JournalPage() {
           aria-labelledby="journal-ai-summary-heading"
           className="atomica-card relative overflow-hidden p-5 sm:p-6"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-14 -right-14 size-48 rounded-full bg-atomica-violet/15 blur-3xl"
-          />
           <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-primary">
@@ -161,7 +157,7 @@ export default function JournalPage() {
                 {dailySummary.body}
               </p>
             </div>
-            <span className="w-fit shrink-0 rounded-full border border-primary/25 bg-primary/12 px-3 py-1 text-xs font-semibold text-primary">
+            <span className="w-fit shrink-0 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">
               Tone: {dailySummary.mood}
             </span>
           </div>
@@ -263,7 +259,7 @@ export default function JournalPage() {
                         className={cn(
                           "rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors",
                           active
-                            ? "border-atomica-blue/40 bg-atomica-blue/14 text-atomica-blue"
+                            ? "border-atomica-rose/45 bg-atomica-rose/16 text-foreground"
                             : "border-border/70 bg-muted/30 text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -424,7 +420,7 @@ export default function JournalPage() {
                     className={cn(
                       "rounded-lg px-2 py-0.5 text-[11px] font-medium transition-colors",
                       tagFilter === tag
-                        ? "bg-atomica-blue/18 text-atomica-blue"
+                        ? "bg-secondary text-secondary-foreground"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     )}
                   >
@@ -492,8 +488,22 @@ export default function JournalPage() {
               ))}
 
               {filteredEntries.length === 0 && (
-                <li className="atomica-card p-8 text-center text-sm text-muted-foreground">
-                  No reflections match the selected date or filters.
+                <li className="atomica-card flex flex-col items-center gap-3 p-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    No reflections match the selected date or filters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setMoodFilter("All");
+                      setTagFilter("All");
+                      setSelectedDate(null);
+                    }}
+                    className="rounded-xl border border-border bg-secondary/60 px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                  >
+                    Clear all filters
+                  </button>
                 </li>
               )}
             </ul>

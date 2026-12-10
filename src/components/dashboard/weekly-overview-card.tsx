@@ -47,7 +47,7 @@ export function WeeklyOverviewCard() {
     >
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-atomica-violet/14 text-atomica-violet ring-1 ring-atomica-violet/25">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
             <BarChart3 className="size-[18px]" />
           </span>
           <div>
@@ -82,7 +82,7 @@ export function WeeklyOverviewCard() {
             <span className="text-xl font-bold text-foreground tabular-nums">
               {summary.avgConsistency}%
             </span>
-            <span className="text-[11px] font-medium text-atomica-emerald">
+            <span className="text-[11px] font-medium text-atomica-sage">
               +6%
             </span>
           </div>
@@ -96,7 +96,7 @@ export function WeeklyOverviewCard() {
             <span className="text-xl font-bold text-foreground tabular-nums">
               {summary.avgEnergy}
             </span>
-            <span className="inline-flex items-center text-[11px] font-medium text-atomica-blue">
+            <span className="inline-flex items-center text-[11px] font-medium text-atomica-terracotta">
               <TrendingUp className="mr-0.5 size-3" />
               steady
             </span>
@@ -123,7 +123,7 @@ export function WeeklyOverviewCard() {
             <span className="text-xl font-bold text-foreground tabular-nums">
               {summary.topStreak}d
             </span>
-            <Flame className="size-3.5 text-atomica-amber" />
+            <Flame className="size-3.5 text-atomica-terracotta" />
           </div>
         </div>
       </div>
@@ -136,11 +136,11 @@ export function WeeklyOverviewCard() {
           </span>
           <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-atomica-violet/80" />
+              <span className="size-2.5 rounded-sm bg-atomica-maroon" />
               Habit Consistency (%)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 rounded-full bg-atomica-blue" />
+              <span className="h-0.5 w-3 rounded-full bg-atomica-beige" />
               Energy Score
             </span>
           </div>
@@ -148,7 +148,12 @@ export function WeeklyOverviewCard() {
 
         <div className="h-52 w-full min-w-0">
           {hydrated ? (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              minWidth={0}
+              initialDimension={{ width: 520, height: 208 }}
+            >
               <ComposedChart
                 data={weeklyOverview}
                 margin={{ top: 10, right: 8, left: -22, bottom: 0 }}
@@ -163,13 +168,13 @@ export function WeeklyOverviewCard() {
                   >
                     <stop
                       offset="0%"
-                      stopColor="var(--atomica-violet)"
+                      stopColor="var(--atomica-maroon)"
                       stopOpacity={0.9}
                     />
                     <stop
                       offset="100%"
-                      stopColor="var(--atomica-violet)"
-                      stopOpacity={0.28}
+                      stopColor="var(--atomica-burgundy)"
+                      stopOpacity={0.45}
                     />
                   </linearGradient>
                 </defs>
@@ -207,7 +212,7 @@ export function WeeklyOverviewCard() {
                             Habits: {row.habitsPct}% ({row.completedHabits}/
                             {row.totalHabits})
                           </div>
-                          <div className="text-atomica-blue">
+                          <div className="text-atomica-terracotta">
                             Energy: {row.energy}/100
                           </div>
                         </div>
@@ -224,17 +229,17 @@ export function WeeklyOverviewCard() {
                 <Line
                   type="monotone"
                   dataKey="energy"
-                  stroke="var(--atomica-blue)"
+                  stroke="var(--atomica-terracotta)"
                   strokeWidth={2.5}
                   dot={{
                     r: 3.5,
                     fill: "var(--card)",
-                    stroke: "var(--atomica-blue)",
+                    stroke: "var(--atomica-terracotta)",
                     strokeWidth: 2,
                   }}
                   activeDot={{
                     r: 5,
-                    fill: "var(--atomica-blue)",
+                    fill: "var(--atomica-rose)",
                     stroke: "var(--card)",
                     strokeWidth: 2,
                   }}

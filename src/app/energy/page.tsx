@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -16,7 +16,6 @@ import {
   Sun,
   Sunrise,
   TrendingUp,
-  Zap,
 } from "lucide-react";
 import {
   Area,
@@ -29,8 +28,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { cn } from "cn";
+import { EnergyRingGauge } from "@/components/energy/energy-ring-gauge";
 import { useAtomica } from "@/context/atomica-context";
 import type { EnergyContributor } from "@/types/atomica";
+
+type DayWindowFilter = "all" | "morning" | "afternoon" | "evening";
+type TrendRangeFilter = "7d" | "14d" | "30d";
+
+const EXTENDED_30D_POINTS = [
+  { date: "Nov 12", score: 67, sleepHours: 6.4, recovery: 65 },
+  { date: "Nov 16", score: 69, sleepHours: 6.6, recovery: 67 },
+  { date: "Nov 20", score: 73, sleepHours: 7.0, recovery: 71 },
+  { date: "Nov 23", score: 70, sleepHours: 6.8, recovery: 69 },
+];
 
 const CONTRIBUTOR_ICONS: Record<EnergyContributor["id"], React.ElementType> = {
   sleep: BedDouble,
@@ -49,10 +60,31 @@ export default function EnergyPage() {
   const { state, hydrated, updateContributorScore } = useAtomica();
   const { energy } = state;
 
-  const radius = 74;
-  const circumference = 2 * Math.PI * radius;
-  const clampedScore = Math.max(0, Math.min(100, energy.score));
-  const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
+  const [dayWindow, setDayWindow] = useState<DayWindowFilter>("all");
+  const [trendRange, setTrendRange] = useState<TrendRangeFilter>("14d");
+
+  const filteredHourly = useMemo(() => {
+    if (dayWindow === "morning") {
+      return energy.hourly.filter((p) => ["6a", "8a", "10a", "12p"].includes(p.time));
+    }
+    if (dayWindow === "afternoon") {
+      return energy.hourly.filter((p) => ["12p", "2p", "4p", "6p"].includes(p.time));
+    }
+    if (dayWindow === "evening") {
+      return energy.hourly.filter((p) => ["6p", "8p", "10p"].includes(p.time));
+    }
+    return energy.hourly;
+  }, [energy.hourly, dayWindow]);
+
+  const filteredHistory = useMemo(() => {
+    if (trendRange === "7d") {
+      return energy.historicalTrend.slice(-4);
+    }
+    if (trendRange === "30d") {
+      return [...EXTENDED_30D_POINTS, ...energy.historicalTrend];
+    }
+    return energy.historicalTrend;
+  }, [energy.historicalTrend, trendRange]);
 
   const positiveFactors = energy.factors.filter((f) => f.kind === "positive");
   const negativeFactors = energy.factors.filter((f) => f.kind === "negative");
@@ -82,84 +114,18 @@ export default function EnergyPage() {
         aria-labelledby="energy-intel-heading"
         className="atomica-card relative overflow-hidden p-5 sm:p-7"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -left-16 size-72 rounded-full bg-atomica-violet/12 blur-3xl"
-        />
-
         <div className="relative z-10 grid grid-cols-1 gap-7 lg:grid-cols-12 lg:items-center">
           {/* Large Energy Ring */}
           <div className="flex flex-col items-center justify-center lg:col-span-4">
-            <div className="relative flex size-52 items-center justify-center">
-              <svg
-                viewBox="0 0 184 184"
-                className="size-full -rotate-90"
-                role="img"
-                aria-label={`Illustrative energy score ${clampedScore} out of 100`}
-              >
-                <defs>
-                  <linearGradient
-                    id="energy-page-grad"
-                    x1="0%"
-                    y1="0%"
-                    x2="100%"
-                    y2="100%"
-                  >
-                    <stop offset="0%" stopColor="var(--atomica-violet)" />
-                    <stop offset="55%" stopColor="var(--atomica-purple)" />
-                    <stop offset="100%" stopColor="var(--atomica-blue)" />
-                  </linearGradient>
-                </defs>
-                <circle
-                  cx="92"
-                  cy="92"
-                  r="84"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeOpacity="0.06"
-                  strokeDasharray="3 6"
-                  strokeWidth="1.2"
-                />
-                <circle
-                  cx="92"
-                  cy="92"
-                  r={radius}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeOpacity="0.1"
-                  strokeWidth="12"
-                />
-                <motion.circle
-                  cx="92"
-                  cy="92"
-                  r={radius}
-                  fill="none"
-                  stroke="url(#energy-page-grad)"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  initial={{ strokeDashoffset: circumference }}
-                  animate={{ strokeDashoffset }}
-                  transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-                />
-              </svg>
-
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground uppercase">
-                  <Zap className="size-3 text-primary" />
-                  Estimated
-                </span>
-                <div className="flex items-baseline gap-0.5">
-                  <span className="text-4xl font-bold tracking-tight text-foreground tabular-nums">
-                    {clampedScore}
-                  </span>
-                  <span className="text-sm text-muted-foreground">/100</span>
-                </div>
-                <span className="mt-1 rounded-full bg-atomica-emerald/15 px-2.5 py-0.5 text-[11px] font-semibold text-atomica-emerald">
-                  {energy.status}
-                </span>
-              </div>
-            </div>
+            <EnergyRingGauge
+              score={energy.score}
+              statusLabel={energy.status}
+              eyebrow="Estimated"
+              showZapInEyebrow
+              badgeVariant="sage"
+              sizeClassName="size-52"
+              ariaLabel={`Illustrative energy score ${energy.score} out of 100`}
+            />
 
             <h2
               id="energy-intel-heading"
@@ -174,7 +140,7 @@ export default function EnergyPage() {
 
           {/* Daily Fluctuation Line Chart */}
           <div className="rounded-2xl border border-border/70 bg-muted/30 p-4 sm:p-5 lg:col-span-8">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Activity className="size-4 text-primary" />
                 <div>
@@ -186,23 +152,56 @@ export default function EnergyPage() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-0.5 w-3 bg-atomica-violet" />
-                  Today
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-0.5 w-3 border-b border-dashed border-muted-foreground" />
-                  Baseline
-                </span>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex rounded-xl bg-background/70 p-0.5 ring-1 ring-border/70">
+                  {(
+                    [
+                      { id: "all", label: "Full day" },
+                      { id: "morning", label: "Morning" },
+                      { id: "afternoon", label: "Afternoon" },
+                      { id: "evening", label: "Evening" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setDayWindow(tab.id)}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors",
+                        dayWindow === tab.id
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="hidden items-center gap-3 text-[11px] text-muted-foreground sm:flex">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-0.5 w-3 bg-atomica-terracotta" />
+                    Today
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-0.5 w-3 border-b border-dashed border-muted-foreground" />
+                    Baseline
+                  </span>
+                </div>
               </div>
             </div>
 
             <div className="h-52 w-full min-w-0">
               {hydrated ? (
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer
+                  width="100%"
+                  height="100%"
+                  minWidth={0}
+                  initialDimension={{ width: 520, height: 208 }}
+                >
                   <LineChart
-                    data={energy.hourly}
+                    data={filteredHourly}
                     margin={{ top: 8, right: 10, left: -24, bottom: 0 }}
                   >
                     <CartesianGrid
@@ -262,17 +261,17 @@ export default function EnergyPage() {
                     <Line
                       type="monotone"
                       dataKey="energy"
-                      stroke="var(--atomica-violet)"
+                      stroke="var(--atomica-terracotta)"
                       strokeWidth={2.75}
                       dot={{
                         r: 3.5,
                         fill: "var(--card)",
-                        stroke: "var(--atomica-violet)",
+                        stroke: "var(--atomica-terracotta)",
                         strokeWidth: 2,
                       }}
                       activeDot={{
                         r: 5.5,
-                        fill: "var(--atomica-blue)",
+                        fill: "var(--atomica-rose)",
                         stroke: "var(--card)",
                         strokeWidth: 2,
                       }}
@@ -400,7 +399,7 @@ export default function EnergyPage() {
           aria-labelledby="energy-history-heading"
           className="atomica-card flex flex-col justify-between p-5 sm:p-6 lg:col-span-6"
         >
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2
                 id="energy-history-heading"
@@ -409,17 +408,41 @@ export default function EnergyPage() {
                 Historical Energy Trends
               </h2>
               <p className="text-xs text-muted-foreground">
-                14-day estimated vitality &amp; recovery progression
+                {trendRange.toUpperCase()} estimated vitality &amp; recovery progression
               </p>
             </div>
-            <TrendingUp className="size-4 text-atomica-emerald" />
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-xl bg-muted/70 p-0.5">
+                {(["7d", "14d", "30d"] as const).map((range) => (
+                  <button
+                    key={range}
+                    type="button"
+                    onClick={() => setTrendRange(range)}
+                    className={cn(
+                      "rounded-lg px-2.5 py-1 text-[11px] font-medium uppercase transition-colors",
+                      trendRange === range
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {range}
+                  </button>
+                ))}
+              </div>
+              <TrendingUp className="size-4 text-atomica-sage" />
+            </div>
           </div>
 
           <div className="h-56 w-full min-w-0">
             {hydrated ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                initialDimension={{ width: 520, height: 224 }}
+              >
                 <AreaChart
-                  data={energy.historicalTrend}
+                  data={filteredHistory}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
                 >
                   <defs>
@@ -432,12 +455,12 @@ export default function EnergyPage() {
                     >
                       <stop
                         offset="5%"
-                        stopColor="var(--atomica-blue)"
+                        stopColor="var(--atomica-maroon)"
                         stopOpacity={0.35}
                       />
                       <stop
                         offset="95%"
-                        stopColor="var(--atomica-blue)"
+                        stopColor="var(--atomica-rose)"
                         stopOpacity={0.02}
                       />
                     </linearGradient>
@@ -471,7 +494,7 @@ export default function EnergyPage() {
                         <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
                           <div className="font-semibold">{label}</div>
                           <div className="mt-1 space-y-0.5 tabular-nums">
-                            <div className="text-atomica-blue">
+                            <div className="text-primary">
                               Energy: ~{pt.score}
                             </div>
                             <div className="text-muted-foreground">
@@ -485,7 +508,7 @@ export default function EnergyPage() {
                   <Area
                     type="monotone"
                     dataKey="score"
-                    stroke="var(--atomica-blue)"
+                    stroke="var(--atomica-terracotta)"
                     strokeWidth={2.5}
                     fill="url(#histEnergyGrad)"
                   />
@@ -515,7 +538,7 @@ export default function EnergyPage() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {/* Positive Contributors */}
           <div className="atomica-card p-5">
-            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-atomica-emerald">
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-atomica-sage">
               <ArrowUpRight className="size-4" />
               Positive Contributors
             </div>
@@ -523,7 +546,7 @@ export default function EnergyPage() {
               {positiveFactors.map((factor) => (
                 <li
                   key={factor.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-atomica-emerald/20 bg-atomica-emerald/6 p-3.5"
+                  className="flex items-start justify-between gap-3 rounded-2xl border border-atomica-sage/24 bg-atomica-sage/7 p-3.5"
                 >
                   <div>
                     <div className="text-sm font-semibold text-foreground">
@@ -533,7 +556,7 @@ export default function EnergyPage() {
                       {factor.detail}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-atomica-emerald/15 px-2.5 py-0.5 text-xs font-semibold text-atomica-emerald tabular-nums">
+                  <span className="shrink-0 rounded-full bg-atomica-sage/15 px-2.5 py-0.5 text-xs font-semibold text-atomica-sage tabular-nums">
                     {factor.impact}
                   </span>
                 </li>
@@ -543,7 +566,7 @@ export default function EnergyPage() {
 
           {/* Negative Contributors */}
           <div className="atomica-card p-5">
-            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-atomica-amber">
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-atomica-ochre">
               <ArrowDownRight className="size-4" />
               Negative Contributors
             </div>
@@ -551,7 +574,7 @@ export default function EnergyPage() {
               {negativeFactors.map((factor) => (
                 <li
                   key={factor.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-atomica-amber/20 bg-atomica-amber/6 p-3.5"
+                  className="flex items-start justify-between gap-3 rounded-2xl border border-atomica-ochre/24 bg-atomica-ochre/7 p-3.5"
                 >
                   <div>
                     <div className="text-sm font-semibold text-foreground">
@@ -561,7 +584,7 @@ export default function EnergyPage() {
                       {factor.detail}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-atomica-amber/15 px-2.5 py-0.5 text-xs font-semibold text-atomica-amber tabular-nums">
+                  <span className="shrink-0 rounded-full bg-atomica-ochre/16 px-2.5 py-0.5 text-xs font-semibold text-atomica-ochre tabular-nums">
                     {factor.impact}
                   </span>
                 </li>
@@ -576,10 +599,6 @@ export default function EnergyPage() {
         aria-labelledby="energy-ai-observation-heading"
         className="atomica-card relative overflow-hidden p-5 sm:p-6"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -bottom-12 size-44 rounded-full bg-atomica-violet/12 blur-2xl"
-        />
         <div className="relative z-10 flex items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/14 text-primary">
             <Sparkles className="size-4" />

@@ -45,7 +45,7 @@ export function DailyHabitsCard() {
         {/* Card Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-atomica-emerald/14 text-atomica-emerald ring-1 ring-atomica-emerald/25">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-atomica-sage/14 text-atomica-sage ring-1 ring-atomica-sage/25">
               <CheckCircle2 className="size-[18px]" />
             </span>
             <div>
@@ -86,7 +86,7 @@ export function DailyHabitsCard() {
             <motion.div
               animate={{ width: `${stats.consistency}%` }}
               transition={{ duration: 0.45, ease: "easeOut" }}
-              className="h-full rounded-full bg-gradient-to-r from-atomica-violet via-atomica-blue to-atomica-emerald"
+              className="h-full rounded-full bg-gradient-to-r from-atomica-maroon via-atomica-terracotta to-atomica-sage"
             />
           </div>
 
@@ -153,8 +153,8 @@ export function DailyHabitsCard() {
                     className={cn(
                       "group flex w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all",
                       habit.completed
-                        ? "border-atomica-emerald/25 bg-atomica-emerald/6 hover:bg-atomica-emerald/10"
-                        : "border-border/80 bg-card/70 hover:border-primary/35 hover:bg-muted/40"
+                        ? "border-atomica-sage/28 bg-atomica-sage/7 hover:bg-atomica-sage/12"
+                        : "border-border/80 bg-card/70 hover:border-atomica-rose/40 hover:bg-muted/40"
                     )}
                   >
                     {/* Check indicator */}
@@ -163,7 +163,7 @@ export function DailyHabitsCard() {
                       className={cn(
                         "flex size-6 shrink-0 items-center justify-center rounded-full border transition-all",
                         habit.completed
-                          ? "border-atomica-emerald bg-atomica-emerald text-white shadow-xs"
+                          ? "border-atomica-sage bg-atomica-sage text-white shadow-xs"
                           : "border-muted-foreground/40 bg-background group-hover:border-primary"
                       )}
                     >
@@ -176,14 +176,14 @@ export function DailyHabitsCard() {
                           className={cn(
                             "truncate text-sm font-medium transition-colors",
                             habit.completed
-                              ? "text-foreground/75 line-through decoration-atomica-emerald/60"
+                              ? "text-foreground/75 line-through decoration-atomica-sage/60"
                               : "text-foreground"
                           )}
                         >
                           {habit.title}
                         </span>
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
-                          <Flame className="size-3 text-atomica-amber" />
+                          <Flame className="size-3 text-atomica-terracotta" />
                           {habit.streak}d
                         </span>
                       </div>
@@ -204,7 +204,7 @@ export function DailyHabitsCard() {
                           className={cn(
                             "h-full rounded-full transition-all duration-300",
                             habit.completed
-                              ? "bg-atomica-emerald"
+                              ? "bg-atomica-sage"
                               : "bg-primary/65"
                           )}
                           style={{ width: `${progressPct}%` }}
