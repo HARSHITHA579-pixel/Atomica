@@ -157,7 +157,7 @@ export default function HabitsPage() {
                       "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
                       habit.kind === "positive"
                         ? "bg-atomica-sage/14 text-atomica-sage"
-                        : "bg-atomica-ochre/16 text-atomica-ochre"
+                        : "bg-primary/14 text-atomica-deep-rose"
                     )}
                   >
                     {habit.kind === "positive" ? "Build" : "Reduce"}
@@ -165,7 +165,7 @@ export default function HabitsPage() {
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">
                     {habit.timeOfDay}
                   </span>
-                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                  <span className="rounded-full bg-secondary/20 px-2.5 py-0.5 text-[11px] font-medium text-atomica-periwinkle">
                     {habit.frequency} • {habit.targetLabel}
                   </span>
                 </div>
@@ -181,7 +181,7 @@ export default function HabitsPage() {
                   type="button"
                   onClick={() => openEditDialog(habit)}
                   aria-label={`Edit frequency and target for ${habit.title}`}
-                  className="flex size-9 items-center justify-center rounded-xl border border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="flex size-9 items-center justify-center rounded-full border border-border/70 bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   <SlidersHorizontal className="size-3.5" />
                 </button>
@@ -191,7 +191,7 @@ export default function HabitsPage() {
                   aria-pressed={habit.completed}
                   aria-label={`Mark ${habit.title} as ${habit.completed ? "incomplete" : "complete"}`}
                   className={cn(
-                    "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all",
+                    "flex size-9 shrink-0 items-center justify-center rounded-full border transition-all",
                     habit.completed
                       ? "border-atomica-sage bg-atomica-sage text-white"
                       : "border-border bg-muted/50 text-muted-foreground hover:border-primary/40 hover:text-foreground"
@@ -225,7 +225,7 @@ export default function HabitsPage() {
                 Best {habit.bestStreak}d
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                <Flame className="size-4 text-atomica-terracotta" />
+                <Flame className="size-4 text-[#FF6B6B]" />
                 {habit.streak}d
               </span>
             </div>
@@ -255,7 +255,7 @@ export default function HabitsPage() {
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
               <DialogTrigger
                 render={
-                  <Button className="h-9 rounded-xl px-3.5 text-xs">
+                  <Button className="h-9 rounded-full px-4 text-xs shadow-xs">
                     <Plus className="size-3.5" />
                     Add habit
                   </Button>
@@ -466,10 +466,10 @@ export default function HabitsPage() {
                 type="button"
                 onClick={() => setKindFilter(tab.id)}
                 className={cn(
-                  "rounded-xl px-3 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
                   kindFilter === tab.id
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/60 text-muted-foreground hover:text-foreground"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "bg-muted text-muted-foreground hover:text-foreground"
                 )}
               >
                 {tab.label}
@@ -513,6 +513,12 @@ export default function HabitsPage() {
                   data={state.weeklyOverview}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
                 >
+                  <defs>
+                    <linearGradient id="habitsWeekBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#FF6B6B" />
+                      <stop offset="100%" stopColor="#9B9BCC" />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid
                     strokeDasharray="3 4"
                     vertical={false}
@@ -541,7 +547,7 @@ export default function HabitsPage() {
                       return (
                         <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
                           <div className="font-semibold">{label}</div>
-                          <div className="text-primary tabular-nums">
+                          <div className="text-atomica-deep-rose tabular-nums">
                             {row.habitsPct}% ({row.completedHabits}/
                             {row.totalHabits})
                           </div>
@@ -551,8 +557,8 @@ export default function HabitsPage() {
                   />
                   <Bar
                     dataKey="habitsPct"
-                    fill="var(--atomica-maroon)"
-                    radius={[8, 8, 2, 2]}
+                    fill="url(#habitsWeekBarGrad)"
+                    radius={[8, 8, 3, 3]}
                     barSize={28}
                   />
                 </BarChart>
@@ -584,7 +590,7 @@ export default function HabitsPage() {
       {(kindFilter === "all" || kindFilter === "reduce") && (
         <section aria-labelledby="reduce-habits-heading" className="space-y-3">
           <div className="flex items-center gap-2">
-            <ShieldMinus className="size-4 text-atomica-ochre" />
+            <ShieldMinus className="size-4 text-[#FF6B6B]" />
             <h2
               id="reduce-habits-heading"
               className="text-sm font-semibold tracking-wide text-foreground uppercase"
@@ -599,7 +605,7 @@ export default function HabitsPage() {
       {/* Habit History */}
       <section aria-labelledby="habit-history-heading" className="atomica-card p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <History className="size-4 text-primary" />
+          <History className="size-4 text-[#9B9BCC]" />
           <h2 id="habit-history-heading" className="text-base font-semibold text-foreground">
             Recent Habit History
           </h2>
@@ -624,7 +630,7 @@ export default function HabitsPage() {
                     "rounded-full px-2.5 py-0.5 font-medium",
                     log.status === "Completed" || log.status === "Avoided"
                       ? "bg-atomica-sage/14 text-atomica-sage"
-                      : "bg-atomica-ochre/16 text-atomica-ochre"
+                      : "bg-primary/14 text-atomica-deep-rose"
                   )}
                 >
                   {log.status}

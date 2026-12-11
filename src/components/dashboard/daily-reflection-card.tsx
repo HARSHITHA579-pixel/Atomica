@@ -60,14 +60,14 @@ export function DailyReflectionCard() {
       className="atomica-card p-5 sm:p-6"
     >
       <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-full bg-muted text-atomica-deep-rose">
             <BookHeart className="size-[18px]" />
           </span>
           <div>
             <h2
               id="daily-reflection-heading"
-              className="text-base font-semibold tracking-tight text-foreground"
+              className="font-editorial text-lg font-semibold tracking-tight text-foreground"
             >
               Daily Reflection
             </h2>
@@ -79,7 +79,7 @@ export function DailyReflectionCard() {
 
         <Link
           href="/journal"
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 rounded-full bg-[#FFFFFF] px-3 py-1 text-xs font-semibold text-[#30202D] ring-1 ring-border transition-colors hover:bg-muted"
         >
           Journal ({state.journalEntries.length})
           <ArrowUpRight className="size-3.5" />
@@ -100,10 +100,10 @@ export function DailyReflectionCard() {
                 onClick={() => setSelectedMood(mood)}
                 aria-pressed={selectedMood === mood}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-all",
+                  "rounded-full border px-3.5 py-1 text-xs font-semibold transition-all",
                   selectedMood === mood
-                    ? "border-primary/40 bg-primary/15 text-primary"
-                    : "border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                    : "border-border bg-muted text-muted-foreground hover:text-foreground"
                 )}
               >
                 {mood}
@@ -123,7 +123,7 @@ export function DailyReflectionCard() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="How was your day? Tell me anything..."
-            className="min-h-[104px] resize-y rounded-2xl border-border/90 bg-muted/35 px-4 py-3 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/75 focus-visible:border-primary/50"
+            className="min-h-[108px] resize-y rounded-[20px] border-border/90 bg-muted/55 px-4 py-3 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/75 focus-visible:border-primary/50"
           />
         </div>
 
@@ -138,10 +138,10 @@ export function DailyReflectionCard() {
                     aria-pressed={voiceActive}
                     aria-label="Voice input preview (UI only)"
                     className={cn(
-                      "inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-all",
+                      "inline-flex h-10 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-all",
                       voiceActive
-                        ? "border-atomica-rose/40 bg-atomica-rose/12 text-atomica-rose"
-                        : "border-border bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        ? "border-primary bg-primary/15 text-atomica-deep-rose"
+                        : "border-border bg-[#FFFFFF] text-[#30202D] hover:bg-muted"
                     )}
                   />
                 }
@@ -158,7 +158,7 @@ export function DailyReflectionCard() {
           <Button
             type="submit"
             disabled={!text.trim()}
-            className="h-10 rounded-xl px-4 text-sm font-medium"
+            className="h-10 rounded-full bg-gradient-to-r from-[#FF6B6B] to-[#9B9BCC] px-5 text-sm font-semibold text-white shadow-xs hover:opacity-95"
           >
             <Send className="size-3.5" />
             Save reflection
@@ -173,7 +173,7 @@ export function DailyReflectionCard() {
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="flex items-center gap-2 rounded-xl border border-atomica-sage/30 bg-atomica-sage/10 px-3 py-2 text-xs font-medium text-atomica-sage"
+              className="flex items-center gap-2 rounded-2xl bg-secondary px-3.5 py-2 text-xs font-semibold text-secondary-foreground"
             >
               <Check className="size-4 shrink-0" />
               Reflection saved to My Journal.
@@ -183,14 +183,14 @@ export function DailyReflectionCard() {
       </form>
 
       {latestEntry && !justSaved && (
-        <div className="mt-4 rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5 text-xs">
+        <div className="mt-4 rounded-[18px] bg-muted/70 px-3.5 py-3 text-xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span>Latest: {latestEntry.displayTime}</span>
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
               {latestEntry.mood}
             </span>
           </div>
-          <p className="mt-1 line-clamp-2 text-foreground/85">
+          <p className="mt-1 line-clamp-2 text-foreground/90">
             {latestEntry.content}
           </p>
         </div>

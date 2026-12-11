@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
+import { getLocalDateKey } from "@/lib/date-utils";
 
 interface JournalCalendarProps {
   year: number;
@@ -23,15 +24,12 @@ export function JournalCalendar({
   onSelectDate,
   onChangeMonth,
 }: JournalCalendarProps) {
-  const [todayKey, setTodayKey] = useState("2026-12-10");
+  const [todayKey, setTodayKey] = useState("2026-12-12");
 
   useEffect(() => {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    setTodayKey(`${yyyy}-${mm}-${dd}`);
+    setTodayKey(getLocalDateKey());
   }, []);
+
   const { monthLabel, cells } = useMemo(() => {
     const firstDay = new Date(year, month, 1);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -55,21 +53,23 @@ export function JournalCalendar({
   }, [year, month]);
 
   return (
-    <div className="atomica-card p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">
+    <div className="atomica-card p-5">
+      <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted text-atomica-deep-rose">
+            <CalendarDays className="size-4" />
+          </span>
+          <h2 className="font-editorial text-base font-semibold text-foreground">
             {monthLabel}
           </h2>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {selectedDate && (
             <button
               type="button"
               onClick={() => onSelectDate(null)}
-              className="mr-1 rounded-lg px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/10"
+              className="mr-1 rounded-full bg-secondary px-3 py-1 text-[11px] font-semibold text-secondary-foreground hover:opacity-90"
             >
               All dates
             </button>
@@ -78,7 +78,7 @@ export function JournalCalendar({
             type="button"
             onClick={() => onChangeMonth(-1)}
             aria-label="Previous month"
-            className="flex size-7 items-center justify-center rounded-lg border border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex size-8 items-center justify-center rounded-full bg-[#FFFFFF] text-[#30202D] ring-1 ring-border transition-colors hover:bg-muted"
           >
             <ChevronLeft className="size-4" />
           </button>
@@ -86,18 +86,18 @@ export function JournalCalendar({
             type="button"
             onClick={() => onChangeMonth(1)}
             aria-label="Next month"
-            className="flex size-7 items-center justify-center rounded-lg border border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex size-8 items-center justify-center rounded-full bg-[#FFFFFF] text-[#30202D] ring-1 ring-border transition-colors hover:bg-muted"
           >
             <ChevronRight className="size-4" />
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center">
+      <div className="grid grid-cols-7 gap-1.5 text-center">
         {WEEKDAYS.map((wd) => (
           <div
             key={wd}
-            className="py-1 text-[11px] font-medium text-muted-foreground"
+            className="py-1 text-[11px] font-semibold text-muted-foreground"
           >
             {wd}
           </div>
@@ -121,12 +121,12 @@ export function JournalCalendar({
               aria-pressed={isSelected}
               aria-label={`${cell.dateKey}${hasEntry ? ", has journal entry" : ""}`}
               className={cn(
-                "relative flex h-9 flex-col items-center justify-center rounded-xl text-xs font-medium transition-all tabular-nums",
+                "relative flex h-9 flex-col items-center justify-center rounded-full text-xs font-semibold transition-all tabular-nums",
                 isSelected
-                  ? "bg-primary text-primary-foreground shadow-xs"
+                  ? "bg-gradient-to-br from-[#FF6B6B] to-[#9B9BCC] text-white shadow-xs"
                   : isToday
-                    ? "border border-primary/40 bg-primary/10 text-primary"
-                    : "text-foreground/85 hover:bg-muted/70"
+                    ? "bg-muted text-atomica-deep-rose ring-1 ring-primary"
+                    : "text-foreground/85 hover:bg-muted/80"
               )}
             >
               <span>{cell.day}</span>
@@ -135,7 +135,7 @@ export function JournalCalendar({
                   aria-hidden="true"
                   className={cn(
                     "mt-0.5 size-1 rounded-full",
-                    isSelected ? "bg-primary-foreground" : "bg-atomica-terracotta"
+                    isSelected ? "bg-white" : "bg-[#FF6B6B]"
                   )}
                 />
               )}

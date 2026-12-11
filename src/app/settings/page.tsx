@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAtomica } from "@/context/atomica-context";
-import type { ThemePreference } from "@/types/atomica";
+import type { ThemePreference, UserGender } from "@/types/atomica";
 
 export default function SettingsPage() {
   const {
@@ -43,6 +43,9 @@ export default function SettingsPage() {
   const [firstName, setFirstName] = useState(state.user.firstName);
   const [roleOrFocus, setRoleOrFocus] = useState(state.user.roleOrFocus);
   const [companionName, setCompanionName] = useState(state.user.companionName);
+  const [gender, setGender] = useState<UserGender>(
+    state.user.gender ?? "unspecified"
+  );
   const [newGoal, setNewGoal] = useState("");
   const [savedBanner, setSavedBanner] = useState(false);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,12 +56,14 @@ export default function SettingsPage() {
     setFirstName(state.user.firstName);
     setRoleOrFocus(state.user.roleOrFocus);
     setCompanionName(state.user.companionName);
+    setGender(state.user.gender ?? "unspecified");
   }, [
     hydrated,
     state.user.fullName,
     state.user.firstName,
     state.user.roleOrFocus,
     state.user.companionName,
+    state.user.gender,
   ]);
 
   useEffect(() => {
@@ -82,6 +87,7 @@ export default function SettingsPage() {
       firstName: firstName.trim() || state.user.firstName,
       roleOrFocus: roleOrFocus.trim() || state.user.roleOrFocus,
       companionName: companionName.trim() || state.user.companionName,
+      gender,
     });
     setSavedBanner(true);
     if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
@@ -121,16 +127,16 @@ export default function SettingsPage() {
     icon: React.ElementType;
   }[] = [
     {
-      id: "dark",
-      label: "Espresso Dark",
-      desc: "Default warm espresso charcoal & burgundy accents",
-      icon: Moon,
+      id: "light",
+      label: "Soft Blush",
+      desc: "Default blush pink canvas with coral & lavender highlights",
+      icon: Sun,
     },
     {
-      id: "light",
-      label: "Warm Ivory",
-      desc: "Clean ivory canvas with burgundy & dusty rose",
-      icon: Sun,
+      id: "dark",
+      label: "Dark Plum",
+      desc: "Deep near-black backdrop with vibrant coral & lavender",
+      icon: Moon,
     },
     {
       id: "system",
@@ -146,8 +152,8 @@ export default function SettingsPage() {
       <section className="atomica-card p-5 sm:p-6" aria-labelledby="profile-heading">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Avatar className="size-12 ring-1 ring-atomica-rose/35">
-              <AvatarFallback className="bg-atomica-burgundy text-sm font-semibold text-[#fbf7f4]">
+            <Avatar className="size-12 ring-2 ring-[#FF6B6B]/30">
+              <AvatarFallback className="bg-gradient-to-br from-[#FF6B6B] to-[#9B9BCC] text-sm font-semibold text-white">
                 {state.user.initials}
               </AvatarFallback>
             </Avatar>
@@ -219,11 +225,44 @@ export default function SettingsPage() {
             </div>
           </div>
 
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-medium text-foreground">
+              Gender (personalizes your 3D Energy figure)
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: "unspecified", label: "Not specified (Neutral)" },
+                  { id: "female", label: "Female" },
+                  { id: "male", label: "Male" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setGender(opt.id);
+                    updateUser({ gender: opt.id });
+                  }}
+                  aria-pressed={gender === opt.id}
+                  className={cn(
+                    "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors",
+                    gender === opt.id
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="flex items-center justify-between pt-1">
             <div className="text-xs font-medium text-atomica-sage" role="status">
               {savedBanner && "Profile preferences saved locally."}
             </div>
-            <Button type="submit" className="rounded-xl">
+            <Button type="submit" className="rounded-full px-5">
               Save profile
             </Button>
           </div>
@@ -270,9 +309,9 @@ export default function SettingsPage() {
             value={newGoal}
             onChange={(e) => setNewGoal(e.target.value)}
             placeholder="Add a calm personal goal..."
-            className="h-10 flex-1 rounded-xl"
+            className="h-10 flex-1 rounded-full px-4"
           />
-          <Button type="submit" variant="secondary" className="h-10 rounded-xl px-3.5">
+          <Button type="submit" variant="secondary" className="h-10 rounded-full px-4">
             <Plus className="size-4" />
             Add
           </Button>
@@ -285,7 +324,7 @@ export default function SettingsPage() {
           Theme Preferences
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Dark mode is enabled by default. Your choice persists locally across visits.
+          Light mode is enabled by default. Your choice persists locally across visits.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -605,7 +644,7 @@ export default function SettingsPage() {
               type="button"
               variant="secondary"
               onClick={handleExportJson}
-              className="rounded-xl"
+              className="rounded-full px-4"
             >
               <Download className="size-4" />
               Export JSON
@@ -614,7 +653,7 @@ export default function SettingsPage() {
               type="button"
               variant="outline"
               onClick={resetDemoData}
-              className="rounded-xl"
+              className="rounded-full px-4"
             >
               <RotateCcw className="size-4" />
               Restore defaults

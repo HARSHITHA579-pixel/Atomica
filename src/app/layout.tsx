@@ -31,8 +31,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#151011" },
-    { media: "(prefers-color-scheme: light)", color: "#fbf8f5" },
+    { media: "(prefers-color-scheme: light)", color: "#f5e4e7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0a0d" },
   ],
 };
 
@@ -40,7 +40,7 @@ const themeInitScript = `
 (function() {
   try {
     var stored = localStorage.getItem('atomica-theme');
-    var theme = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'dark';
+    var theme = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'light';
     var resolved = theme === 'system'
       ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       : theme;
@@ -53,7 +53,7 @@ const themeInitScript = `
     var meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) meta.setAttribute('content', resolved);
   } catch (e) {
-    document.documentElement.classList.add('dark');
+    document.documentElement.classList.remove('dark');
   }
 })();
 `;
@@ -66,11 +66,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${lora.variable} ${jetbrainsMono.variable} dark h-full`}
+      className={`${plusJakarta.variable} ${lora.variable} ${jetbrainsMono.variable} h-full`}
       suppressHydrationWarning
     >
       <head>
-        <meta name="color-scheme" content="dark" />
+        <meta name="color-scheme" content="light" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full bg-background text-foreground selection:bg-primary/25 selection:text-foreground">

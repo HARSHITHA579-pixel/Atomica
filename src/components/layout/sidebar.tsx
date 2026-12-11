@@ -18,14 +18,12 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { AtomicaLogo } from "@/components/brand/atomica-logo";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { AiDailySummaryTrigger } from "@/components/journal/ai-daily-summary-trigger";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useAtomica } from "@/context/atomica-context";
 
 export const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
@@ -48,12 +46,10 @@ interface SidebarProps {
 export function Sidebar({
   collapsed,
   onToggleCollapse,
-  mobileOpen = false,
   onCloseMobile,
   isMobile = false,
 }: SidebarProps) {
   const pathname = usePathname();
-  const { state } = useAtomica();
   const effectiveCollapsed = isMobile ? false : collapsed;
 
   return (
@@ -154,11 +150,11 @@ export function Sidebar({
                 aria-current={isActive ? "page" : undefined}
                 onClick={isMobile ? onCloseMobile : undefined}
                 className={cn(
-                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  "group relative flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors",
                   effectiveCollapsed && "justify-center px-0",
                   isActive
                     ? "text-foreground"
-                    : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                 )}
               >
                 {isActive && (
@@ -171,7 +167,7 @@ export function Sidebar({
                       stiffness: 380,
                       damping: 32,
                     }}
-                    className="absolute inset-0 rounded-xl bg-sidebar-accent ring-1 ring-primary/25"
+                    className="absolute inset-0 rounded-full bg-sidebar-accent ring-1 ring-primary/30"
                     aria-hidden="true"
                   />
                 )}
@@ -208,39 +204,12 @@ export function Sidebar({
         </nav>
       </div>
 
-      {/* Bottom Theme Toggle & User Profile */}
-      <div className="space-y-3 pt-4">
-        <ThemeToggle collapsed={effectiveCollapsed} />
-
-        <Link
-          href="/settings"
-          onClick={isMobile && mobileOpen ? onCloseMobile : undefined}
-          className={cn(
-            "flex items-center gap-3 rounded-2xl border border-border/75 bg-card/85 p-2.5 transition-colors hover:bg-secondary/60",
-            effectiveCollapsed && "justify-center p-2"
-          )}
-        >
-          <Avatar className="size-9 shrink-0 ring-1 ring-atomica-rose/35">
-            <AvatarFallback className="bg-atomica-burgundy text-xs font-semibold text-[#fbf7f4]">
-              {state.user.initials}
-            </AvatarFallback>
-          </Avatar>
-          {!effectiveCollapsed && (
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-1">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {state.user.fullName}
-                </p>
-                <span className="shrink-0 rounded-full bg-atomica-sage/15 px-1.5 py-0.5 text-[10px] font-semibold text-atomica-sage tabular-nums">
-                  {state.user.streakDays}d
-                </span>
-              </div>
-              <p className="truncate text-xs text-muted-foreground">
-                {state.user.compoundingScore} this month
-              </p>
-            </div>
-          )}
-        </Link>
+      {/* Bottom AI Daily Summary Trigger */}
+      <div className="pt-4">
+        <AiDailySummaryTrigger
+          collapsed={effectiveCollapsed}
+          onNavigate={isMobile ? onCloseMobile : undefined}
+        />
       </div>
     </div>
   );

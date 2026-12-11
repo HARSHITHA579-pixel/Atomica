@@ -138,8 +138,8 @@ export default function CompanionPage() {
               <span className="hidden rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline-flex">
                 Simulated preview
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/60 px-3 py-1 text-xs font-medium text-foreground tabular-nums">
-                <Zap className="size-3.5 text-atomica-terracotta" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/75 px-3 py-1 text-xs font-medium text-foreground tabular-nums">
+                <Zap className="size-3.5 text-[#FF6B6B]" />
                 Energy ~{state.energy.score}/100
               </span>
               <button
@@ -178,8 +178,8 @@ export default function CompanionPage() {
                     )}
                   >
                     {isUser ? (
-                      <Avatar className="mt-0.5 size-8 shrink-0 ring-1 ring-atomica-rose/30">
-                        <AvatarFallback className="bg-atomica-burgundy text-[11px] font-semibold text-[#fbf7f4]">
+                      <Avatar className="mt-0.5 size-8 shrink-0 ring-1 ring-[#FF6B6B]/30">
+                        <AvatarFallback className="bg-gradient-to-br from-[#FF6B6B] to-[#9B9BCC] text-[11px] font-semibold text-white">
                           {state.user.initials}
                         </AvatarFallback>
                       </Avatar>
@@ -197,8 +197,8 @@ export default function CompanionPage() {
                         className={cn(
                           "rounded-2xl px-4 py-3 text-sm leading-relaxed",
                           isUser
-                            ? "rounded-tr-sm bg-atomica-burgundy text-[#fbf7f4] shadow-xs"
-                            : "rounded-tl-sm bg-muted/70 text-foreground"
+                            ? "rounded-tr-sm bg-gradient-to-br from-[#FF6B6B] to-[#C87983] text-white shadow-xs"
+                            : "rounded-tl-sm bg-muted/80 text-foreground"
                         )}
                       >
                         {msg.text}
@@ -209,10 +209,10 @@ export default function CompanionPage() {
                         <div className="w-full rounded-2xl border border-border bg-card p-4 shadow-xs">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-editorial inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                              <Sparkles className="size-3.5 text-atomica-terracotta" />
+                              <Sparkles className="size-3.5 text-[#FF6B6B]" />
                               {msg.structuredCard.title}
                             </span>
-                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">
+                            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[10px] font-semibold text-secondary-foreground">
                               {msg.structuredCard.badge}
                             </span>
                           </div>
@@ -268,7 +268,7 @@ export default function CompanionPage() {
                           onClick={() =>
                             handleStarterClick(msg.suggestedFollowUp!)
                           }
-                          className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+                          className="rounded-full border border-[#FF6B6B]/25 bg-primary/10 px-3 py-1 text-xs font-medium text-atomica-deep-rose transition-colors hover:bg-primary/18"
                         >
                           {msg.suggestedFollowUp}
                         </button>
@@ -287,11 +287,11 @@ export default function CompanionPage() {
                 aria-live="polite"
               >
                 <AuraAvatar size="sm" />
-                <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-border/80 bg-muted/45 px-4 py-3 text-xs text-muted-foreground">
+                <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-border/80 bg-muted/65 px-4 py-3 text-xs text-muted-foreground">
                   <span>{state.user.companionName} is reflecting</span>
                   <span className="flex gap-1 pl-1">
                     <span className="size-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.2s]" />
-                    <span className="size-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.1s]" />
+                    <span className="size-1.5 animate-bounce rounded-full bg-secondary [animation-delay:-0.1s]" />
                     <span className="size-1.5 animate-bounce rounded-full bg-primary" />
                   </span>
                 </div>
@@ -307,7 +307,7 @@ export default function CompanionPage() {
                   key={starter}
                   type="button"
                   onClick={() => handleStarterClick(starter)}
-                  className="shrink-0 rounded-full border border-border/80 bg-muted/45 px-3 py-1.5 text-xs font-medium text-foreground/85 transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                  className="shrink-0 rounded-full border border-border/80 bg-muted/65 px-3.5 py-1.5 text-xs font-medium text-foreground/85 transition-colors hover:border-[#FF6B6B]/40 hover:bg-primary/10 hover:text-atomica-deep-rose"
                 >
                   {starter}
                 </button>
@@ -315,9 +315,9 @@ export default function CompanionPage() {
             </div>
 
             {voiceActive && (
-              <div className="flex items-center justify-between rounded-xl border border-atomica-rose/30 bg-atomica-rose/10 px-3.5 py-2 text-xs text-atomica-rose">
+              <div className="flex items-center justify-between rounded-2xl border border-[#FF6B6B]/30 bg-primary/10 px-3.5 py-2 text-xs text-atomica-deep-rose">
                 <span className="flex items-center gap-2 font-medium">
-                  <span className="size-2 animate-ping rounded-full bg-atomica-rose" />
+                  <span className="size-2 animate-ping rounded-full bg-[#FF6B6B]" />
                   Voice input preview active (UI only)
                 </span>
                 <button
@@ -339,7 +339,7 @@ export default function CompanionPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={`Tell ${state.user.companionName} how today is feeling...`}
-                className="h-11 flex-1 rounded-xl bg-muted/40 px-4 text-sm"
+                className="h-11 flex-1 rounded-full bg-muted/55 px-4 text-sm"
               />
               <button
                 type="button"
@@ -347,10 +347,10 @@ export default function CompanionPage() {
                 aria-pressed={voiceActive}
                 aria-label="Voice input (UI only)"
                 className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-xl border transition-colors",
+                  "flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors",
                   voiceActive
-                    ? "border-atomica-rose/40 bg-atomica-rose/15 text-atomica-rose"
-                    : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+                    ? "border-[#FF6B6B]/40 bg-primary/14 text-atomica-deep-rose"
+                    : "border-border bg-muted/70 text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Mic className={cn("size-4", voiceActive && "animate-pulse")} />
@@ -358,7 +358,7 @@ export default function CompanionPage() {
               <Button
                 type="submit"
                 disabled={!input.trim()}
-                className="h-11 rounded-xl px-4"
+                className="h-11 rounded-full px-5"
               >
                 <Send className="size-4" />
                 <span className="hidden sm:inline">Send</span>

@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-dvh w-full overflow-x-clip">
+      <div className="flex min-h-dvh w-full overflow-x-clip transition-colors duration-300">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

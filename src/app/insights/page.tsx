@@ -38,21 +38,25 @@ export default function InsightsPage() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         aria-labelledby="insights-ai-observation"
-        className="atomica-card relative overflow-hidden p-5 sm:p-6"
+        className="blush-gradient-card relative overflow-hidden p-5 sm:p-6"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -right-10 size-44 rounded-full bg-white/15 blur-2xl"
+        />
         <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+            <div className="flex items-center gap-2 text-xs font-semibold text-white">
               <Sparkles className="size-4" />
               <span id="insights-ai-observation">
                 {state.user.companionName}&apos;s Reflections on Your Month
               </span>
             </div>
-            <p className="max-w-3xl text-sm leading-relaxed text-foreground/90">
+            <p className="max-w-3xl text-sm leading-relaxed text-white/90">
               Over the last four weeks, your consistency climbed gently from 61% to 79%. The biggest shift isn&apos;t doing more — it&apos;s protecting your quiet mornings and taking a brief walk before afternoon fatigue builds.
             </p>
           </div>
-          <span className="w-fit shrink-0 rounded-full bg-atomica-sage/14 px-3 py-1 text-xs font-semibold text-atomica-sage tabular-nums">
+          <span className="w-fit shrink-0 rounded-full bg-white/22 px-3 py-1 text-xs font-semibold text-white tabular-nums backdrop-blur-xs">
             +18% 4-week lift
           </span>
         </div>
@@ -94,8 +98,8 @@ export default function InsightsPage() {
                 >
                   <defs>
                     <linearGradient id="wkPatternGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--atomica-terracotta)" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="var(--atomica-rose)" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#FF6B6B" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#9B9BCC" stopOpacity={0.04} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border)" />
@@ -122,8 +126,8 @@ export default function InsightsPage() {
                         <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
                           <div className="font-semibold">{label}</div>
                           <div className="mt-1 space-y-0.5 tabular-nums">
-                            <div className="text-primary">Consistency: {row.habitsPct}%</div>
-                            <div className="text-atomica-rose">Focus: {row.focusHours}h</div>
+                            <div className="text-atomica-deep-rose">Consistency: {row.habitsPct}%</div>
+                            <div className="text-atomica-periwinkle">Focus: {row.focusHours}h</div>
                           </div>
                         </div>
                       );
@@ -132,7 +136,7 @@ export default function InsightsPage() {
                   <Area
                     type="monotone"
                     dataKey="habitsPct"
-                    stroke="var(--atomica-terracotta)"
+                    stroke="#FF6B6B"
                     strokeWidth={2.5}
                     fill="url(#wkPatternGrad)"
                   />
@@ -161,7 +165,7 @@ export default function InsightsPage() {
                 Gentle compounding progress across the past 4 weeks
               </p>
             </div>
-            <CalendarRange className="size-4 text-atomica-sage" />
+            <CalendarRange className="size-4 text-[#9B9BCC]" />
           </div>
 
           <div className="h-52 w-full min-w-0">
@@ -176,6 +180,12 @@ export default function InsightsPage() {
                   data={state.monthlyConsistency}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
                 >
+                  <defs>
+                    <linearGradient id="monthlyConsBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#9B9BCC" />
+                      <stop offset="100%" stopColor="#C87983" />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border)" />
                   <XAxis
                     dataKey="week"
@@ -201,7 +211,7 @@ export default function InsightsPage() {
                         <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
                           <div className="font-semibold">{label}</div>
                           <div className="mt-1 space-y-0.5 tabular-nums">
-                            <div className="text-atomica-sage">
+                            <div className="text-atomica-periwinkle">
                               Consistency: {row.consistencyPct}%
                             </div>
                             <div className="text-muted-foreground">
@@ -214,8 +224,8 @@ export default function InsightsPage() {
                   />
                   <Bar
                     dataKey="consistencyPct"
-                    fill="var(--atomica-maroon)"
-                    radius={[8, 8, 2, 2]}
+                    fill="url(#monthlyConsBarGrad)"
+                    radius={[8, 8, 3, 3]}
                     barSize={36}
                   />
                 </BarChart>
@@ -262,7 +272,7 @@ export default function InsightsPage() {
         <section aria-labelledby="negative-patterns-heading" className="space-y-3">
           <h2
             id="negative-patterns-heading"
-            className="flex items-center gap-2 text-sm font-semibold tracking-wide text-atomica-ochre uppercase"
+            className="flex items-center gap-2 text-sm font-semibold tracking-wide text-atomica-deep-rose uppercase"
           >
             <AlertCircle className="size-4" />
             Recurring Patterns to Watch
@@ -274,7 +284,7 @@ export default function InsightsPage() {
                   <span className="rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground">
                     {pattern.category} • {pattern.cadence}
                   </span>
-                  <span className="rounded-full bg-atomica-ochre/16 px-2.5 py-0.5 font-semibold text-atomica-ochre">
+                  <span className="rounded-full bg-primary/14 px-2.5 py-0.5 font-semibold text-atomica-deep-rose">
                     {pattern.correlation}
                   </span>
                 </div>
@@ -310,11 +320,11 @@ export default function InsightsPage() {
             </div>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
-                <span className="size-2 rounded-full bg-atomica-sage" />
+                <span className="size-2 rounded-full bg-[#9B9BCC]" />
                 Supportive
               </span>
               <span className="flex items-center gap-1">
-                <span className="size-2 rounded-full bg-atomica-terracotta" />
+                <span className="size-2 rounded-full bg-[#FF6B6B]" />
                 Late Screen
               </span>
             </div>
@@ -356,10 +366,10 @@ export default function InsightsPage() {
                         <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
                           <div className="font-semibold">{label}</div>
                           <div className="mt-1 space-y-0.5 tabular-nums">
-                            <div className="text-atomica-sage">
+                            <div className="text-atomica-periwinkle">
                               With habit: ~{row.sleepEnergy}/100
                             </div>
-                            <div className="text-atomica-terracotta">
+                            <div className="text-atomica-deep-rose">
                               Late screens: ~{row.lateScreenEnergy}/100
                             </div>
                           </div>
@@ -369,13 +379,13 @@ export default function InsightsPage() {
                   />
                   <Bar
                     dataKey="sleepEnergy"
-                    fill="var(--atomica-sage)"
+                    fill="#9B9BCC"
                     radius={[6, 6, 2, 2]}
                     barSize={18}
                   />
                   <Bar
                     dataKey="lateScreenEnergy"
-                    fill="var(--atomica-terracotta)"
+                    fill="#FF6B6B"
                     radius={[6, 6, 2, 2]}
                     barSize={18}
                   />

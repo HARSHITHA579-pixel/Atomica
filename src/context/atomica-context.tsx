@@ -10,14 +10,15 @@ import React, {
   useState,
 } from "react";
 import { INITIAL_ATOMICA_STATE } from "@/data/mock-data";
+import { getLocalDateKey, getUserTimeZone } from "@/lib/date-utils";
+import { normalizeUnknownError } from "@/services/api-client";
+import { atomicaBackendClient } from "@/services/atomica-client";
 import {
-  atomicaService,
-  buildHabit,
-  buildJournalEntry,
-  computeUpdatedEnergy,
-  generateCompanionReply,
-  updateProfilePatch,
-} from "@/lib/atomica-service";
+  applyProfilePatch,
+  computeUpdatedEnergyScore,
+  createHabitRecord,
+  createJournalEntryRecord,
+} from "@/services/adapters/mock-atomica-adapter";
 import type {
   AtomicaState,
   Habit,
@@ -32,6 +33,10 @@ import type {
 interface AtomicaContextValue {
   state: AtomicaState;
   hydrated: boolean;
+  dataMode: "mock" | "api";
+  isSyncing: boolean;
+  apiError: string | null;
+  clearApiError: () => void;
   themePreference: ThemePreference;
   resolvedTheme: ResolvedTheme;
   setThemePreference: (theme: ThemePreference) => void;
@@ -53,7 +58,9 @@ interface AtomicaContextValue {
   ) => void;
   updateHabitSettings: (
     habitId: string,
-    patch: Partial<Pick<Habit, "frequency" | "targetLabel" | "targetMinutes" | "cue">>
+    patch: Partial<
+      Pick<Habit, "frequency" | "targetLabel" | "targetMinutes" | "cue">
+    >
   ) => void;
   addJournalEntry: (
     content: string,
@@ -107,14 +114,21 @@ function applyThemeToDocument(resolved: ResolvedTheme) {
 export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AtomicaState>(INITIAL_ATOMICA_STATE);
   const [hydrated, setHydrated] = useState(false);
+  const [syncCount, setSyncCount] = useState(0);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [themePreference, setThemePreferenceState] =
-    useState<ThemePreference>("dark");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
+    useState<ThemePreference>("light");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
   const [draftCompanionPrompt, setDraftCompanionPrompt] = useState<string | null>(
     null
   );
   const [isCompanionTyping, setIsCompanionTyping] = useState(false);
+  const stateRef = useRef<AtomicaState>(INITIAL_ATOMICA_STATE);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     return () => {
@@ -122,16 +136,41 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Hydrate workspace state and theme preference via unified backend client
   useEffect(() => {
-    const loadedState = atomicaService.loadState();
-    const loadedTheme = atomicaService.loadThemePreference();
+    let active = true;
+    const loadedTheme = atomicaBackendClient.profile.getThemePreference();
     const resolved = resolveTheme(loadedTheme);
-
-    setState(loadedState);
     setThemePreferenceState(loadedTheme);
     setResolvedTheme(resolved);
     applyThemeToDocument(resolved);
-    setHydrated(true);
+
+    const hydrateWorkspace = async () => {
+      try {
+        const res = await atomicaBackendClient.workspace.bootstrap({
+          timezone: getUserTimeZone(),
+          dateKey: getLocalDateKey(),
+        });
+        if (active && res.ok && res.data) {
+          setState(res.data);
+          stateRef.current = res.data;
+        }
+      } catch (err) {
+        if (active) {
+          setApiError(normalizeUnknownError(err).message);
+        }
+      } finally {
+        if (active) {
+          setHydrated(true);
+        }
+      }
+    };
+
+    void hydrateWorkspace();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -147,7 +186,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
 
     const handleStorage = (e: StorageEvent) => {
       if (e.key === "atomica-theme") {
-        const nextPref = atomicaService.loadThemePreference();
+        const nextPref = atomicaBackendClient.profile.getThemePreference();
         const nextResolved = resolveTheme(nextPref);
         setThemePreferenceState(nextPref);
         setResolvedTheme(nextResolved);
@@ -163,12 +202,44 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
     };
   }, [themePreference]);
 
+  const clearApiError = useCallback(() => setApiError(null), []);
+
+  /**
+   * Executes a backend mutation with centralized loading tracking, error normalization,
+   * and optional rollback when operating against a live API.
+   */
+  const runSyncedMutation = useCallback(
+    async <T,>(
+      task: () => Promise<T>,
+      rollbackSnapshot?: AtomicaState
+    ): Promise<T | null> => {
+      setSyncCount((c) => c + 1);
+      setApiError(null);
+      try {
+        return await task();
+      } catch (err) {
+        const normalized = normalizeUnknownError(err);
+        setApiError(normalized.message);
+        if (rollbackSnapshot) {
+          setState(rollbackSnapshot);
+          stateRef.current = rollbackSnapshot;
+        }
+        return null;
+      } finally {
+        setSyncCount((c) => Math.max(0, c - 1));
+      }
+    },
+    []
+  );
+
   const setThemePreference = useCallback((next: ThemePreference) => {
-    atomicaService.saveThemePreference(next);
     const resolved = resolveTheme(next);
     setThemePreferenceState(next);
     setResolvedTheme(resolved);
     applyThemeToDocument(resolved);
+    void atomicaBackendClient.profile
+      .saveThemePreference({ theme: next })
+      .catch((err) => setApiError(normalizeUnknownError(err).message));
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -176,38 +247,34 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
     setThemePreference(next);
   }, [resolvedTheme, setThemePreference]);
 
-  const updateAndPersist = useCallback(
-    (updater: (prev: AtomicaState) => AtomicaState) => {
-      setState((prev) => {
-        const next = updater(prev);
-        atomicaService.saveState(next);
-        return next;
-      });
-    },
-    []
-  );
-
   const toggleHabit = useCallback(
     (habitId: string) => {
-      updateAndPersist((prev) => {
+      const snapshot = stateRef.current;
+      const target = snapshot.habits.find((h) => h.id === habitId);
+      if (!target) return;
+
+      const nextCompleted = !target.completed;
+      const nextMinutes = nextCompleted ? target.targetMinutes : 0;
+
+      // Optimistic local state update
+      setState((prev) => {
         const habits = prev.habits.map((h) => {
           if (h.id !== habitId) return h;
-          const completed = !h.completed;
           const nextHistory = [...h.weeklyHistory];
-          nextHistory[nextHistory.length - 1] = completed;
-          const nextStreak = completed
+          nextHistory[nextHistory.length - 1] = nextCompleted;
+          const nextStreak = nextCompleted
             ? h.streak + 1
             : Math.max(0, h.streak - 1);
           return {
             ...h,
-            completed,
-            completedMinutes: completed ? h.targetMinutes : 0,
+            completed: nextCompleted,
+            completedMinutes: nextMinutes,
             streak: nextStreak,
             bestStreak: Math.max(h.bestStreak, nextStreak),
             weeklyHistory: nextHistory,
           };
         });
-        const newScore = computeUpdatedEnergy(
+        const newScore = computeUpdatedEnergyScore(
           habits,
           INITIAL_ATOMICA_STATE.energy.score
         );
@@ -261,8 +328,42 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
           weeklyOverview,
         };
       });
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.habits.toggleCompletion(
+          habitId,
+          {
+            completed: nextCompleted,
+            completedMinutes: nextMinutes,
+            dateKey: getLocalDateKey(),
+            timezone: getUserTimeZone(),
+          }
+        );
+        if (atomicaBackendClient.mode === "api" && res.data) {
+          const payload = res.data;
+          setState((prev) => ({
+            ...prev,
+            habits: prev.habits.map((h) =>
+              h.id === habitId ? payload.habit : h
+            ),
+            habitHistory: payload.historyLog
+              ? [payload.historyLog, ...prev.habitHistory.slice(0, 11)]
+              : prev.habitHistory,
+            energy: {
+              ...prev.energy,
+              score: payload.updatedEnergy.score,
+              status: payload.updatedEnergy.status,
+            },
+            weeklyOverview: prev.weeklyOverview.map((d, idx) =>
+              idx === prev.weeklyOverview.length - 1
+                ? payload.updatedWeeklyPoint
+                : d
+            ),
+          }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const addHabit = useCallback(
@@ -280,12 +381,27 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
         | "targetMinutes"
       >
     ) => {
-      updateAndPersist((prev) => ({
+      const snapshot = stateRef.current;
+      const optimistic = createHabitRecord(habitInput);
+      setState((prev) => ({
         ...prev,
-        habits: [buildHabit(habitInput), ...prev.habits],
+        habits: [optimistic, ...prev.habits],
       }));
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.habits.createHabit(habitInput);
+        if (res.data) {
+          const savedHabit = res.data;
+          setState((prev) => ({
+            ...prev,
+            habits: prev.habits.map((h) =>
+              h.id === optimistic.id ? savedHabit : h
+            ),
+          }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const updateHabitSettings = useCallback(
@@ -295,14 +411,29 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
         Pick<Habit, "frequency" | "targetLabel" | "targetMinutes" | "cue">
       >
     ) => {
-      updateAndPersist((prev) => ({
+      const snapshot = stateRef.current;
+      setState((prev) => ({
         ...prev,
         habits: prev.habits.map((h) =>
           h.id === habitId ? { ...h, ...patch } : h
         ),
       }));
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.habits.updateSettings(
+          habitId,
+          patch
+        );
+        if (atomicaBackendClient.mode === "api" && res.data) {
+          const updated = res.data;
+          setState((prev) => ({
+            ...prev,
+            habits: prev.habits.map((h) => (h.id === habitId ? updated : h)),
+          }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const addJournalEntry = useCallback(
@@ -313,33 +444,63 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       tags: string[] = []
     ) => {
       if (!content.trim()) return;
-      updateAndPersist((prev) => ({
+      const snapshot = stateRef.current;
+      const request = {
+        content: content.trim(),
+        mood,
+        tags,
+        voiceCaptured,
+        dateKey: getLocalDateKey(),
+        timezone: getUserTimeZone(),
+      };
+      const optimistic = createJournalEntryRecord(request, snapshot.energy.score);
+
+      setState((prev) => ({
         ...prev,
-        journalEntries: [
-          buildJournalEntry(
-            content,
-            mood,
-            prev.energy.score,
-            voiceCaptured,
-            tags
-          ),
-          ...prev.journalEntries,
-        ],
+        journalEntries: [optimistic, ...prev.journalEntries],
       }));
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.journal.createEntry(request);
+        if (res.data) {
+          const created = res.data.entry;
+          setState((prev) => ({
+            ...prev,
+            journalEntries: prev.journalEntries.map((entry) =>
+              entry.id === optimistic.id ? created : entry
+            ),
+          }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const respondToImprovement = useCallback(
     (id: string, status: "accepted" | "dismissed") => {
-      updateAndPersist((prev) => ({
+      const snapshot = stateRef.current;
+      setState((prev) => ({
         ...prev,
         improvements: prev.improvements.map((item) =>
           item.id === id ? { ...item, status } : item
         ),
       }));
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.ai.respondToImprovement({
+          improvementId: id,
+          status,
+        });
+        if (atomicaBackendClient.mode === "api" && res.data) {
+          const nextImprovements = res.data;
+          setState((prev) => ({
+            ...prev,
+            improvements: nextImprovements,
+          }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const sendCompanionMessage = useCallback(
@@ -348,53 +509,82 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       if (!trimmed) return;
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
 
-      const userMsg = {
+      const snapshot = stateRef.current;
+      const optimisticUserMsg = {
         id: `msg_${Date.now()}_u`,
         sender: "user" as const,
         text: trimmed,
         timestamp: "Just now",
       };
 
-      updateAndPersist((prev) => ({
+      setState((prev) => ({
         ...prev,
-        chatMessages: [...prev.chatMessages, userMsg],
+        chatMessages: [...prev.chatMessages, optimisticUserMsg],
       }));
-
       setIsCompanionTyping(true);
-      typingTimerRef.current = setTimeout(() => {
-        updateAndPersist((prev) => {
-          const aiMsg = generateCompanionReply(trimmed, prev);
-          return {
-            ...prev,
-            chatMessages: [...prev.chatMessages, aiMsg],
-          };
-        });
-        setIsCompanionTyping(false);
-      }, 550);
+
+      const dispatchMessage = async () => {
+        try {
+          const res = await atomicaBackendClient.ai.sendMessage({
+            text: trimmed,
+            timezone: getUserTimeZone(),
+            dateKey: getLocalDateKey(),
+          });
+          if (res.data) {
+            const payload = res.data;
+            setState((prev) => ({
+              ...prev,
+              chatMessages: [
+                ...prev.chatMessages.map((m) =>
+                  m.id === optimisticUserMsg.id ? payload.userMessage : m
+                ),
+                payload.companionMessage,
+              ],
+              memory: payload.memoryPatch
+                ? { ...prev.memory, ...payload.memoryPatch }
+                : prev.memory,
+            }));
+          }
+        } catch (err) {
+          setApiError(normalizeUnknownError(err).message);
+          setState(snapshot);
+        } finally {
+          setIsCompanionTyping(false);
+        }
+      };
+
+      if (atomicaBackendClient.mode === "mock") {
+        typingTimerRef.current = setTimeout(() => {
+          void dispatchMessage();
+        }, 450);
+      } else {
+        void dispatchMessage();
+      }
     },
-    [updateAndPersist]
+    []
   );
 
   const clearCompanionThread = useCallback(() => {
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
     setIsCompanionTyping(false);
-    updateAndPersist((prev) => ({
-      ...prev,
-      chatMessages: [
-        {
-          id: `msg_reset_${Date.now()}`,
-          sender: "companion",
-          timestamp: "Just now",
-          text: `Fresh space, ${prev.user.firstName}. Whenever you're ready, tell me how your day feels or pick a starter below.`,
-          suggestedFollowUp: "Help me understand my day.",
-        },
-      ],
-    }));
-  }, [updateAndPersist]);
+    const snapshot = stateRef.current;
+
+    void runSyncedMutation(async () => {
+      const res = await atomicaBackendClient.ai.clearMessages();
+      if (res.data) {
+        const messages = res.data.messages;
+        setState((prev) => ({
+          ...prev,
+          chatMessages: messages,
+        }));
+      }
+    }, snapshot);
+  }, [runSyncedMutation]);
 
   const updateContributorScore = useCallback(
     (id: "sleep" | "work" | "exercise" | "rest", score: number) => {
-      updateAndPersist((prev) => {
+      const snapshot = stateRef.current;
+      setState((prev) => {
         const contributors = prev.energy.contributors.map((c) => {
           if (c.id !== id) return c;
           const deltaNum = Math.round((score - 70) * 0.45);
@@ -428,56 +618,119 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.energy.updateContributor({
+          contributorId: id,
+          score,
+          dateKey: getLocalDateKey(),
+          timezone: getUserTimeZone(),
+        });
+        if (atomicaBackendClient.mode === "api" && res.data) {
+          const payload = res.data;
+          setState((prev) => ({
+            ...prev,
+            energy: {
+              ...prev.energy,
+              score: payload.score,
+              status: payload.status,
+              contributors: payload.contributors,
+            },
+          }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const updateUser = useCallback(
     (patch: Partial<UserProfile>) => {
-      updateAndPersist((prev) => ({
+      const snapshot = stateRef.current;
+      setState((prev) => ({
         ...prev,
-        user: updateProfilePatch(prev.user, patch),
+        user: applyProfilePatch(prev.user, patch),
       }));
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.profile.updateProfile(patch);
+        if (atomicaBackendClient.mode === "api" && res.data) {
+          const updatedUser = res.data;
+          setState((prev) => ({ ...prev, user: updatedUser }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const updateMemory = useCallback(
     (patch: Partial<UserMemoryProfile>) => {
-      updateAndPersist((prev) => ({
+      const snapshot = stateRef.current;
+      setState((prev) => ({
         ...prev,
         memory: { ...prev.memory, ...patch },
       }));
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.ai.updateMemory(patch);
+        if (atomicaBackendClient.mode === "api" && res.data) {
+          const updatedMemory = res.data;
+          setState((prev) => ({ ...prev, memory: updatedMemory }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const updatePrivacy = useCallback(
     (patch: Partial<PrivacyPreferences>) => {
-      updateAndPersist((prev) => ({
+      const snapshot = stateRef.current;
+      setState((prev) => ({
         ...prev,
         privacy: { ...prev.privacy, ...patch },
       }));
+
+      void runSyncedMutation(async () => {
+        const res = await atomicaBackendClient.profile.updatePrivacy(patch);
+        if (atomicaBackendClient.mode === "api" && res.data) {
+          const updatedPrivacy = res.data;
+          setState((prev) => ({ ...prev, privacy: updatedPrivacy }));
+        }
+      }, snapshot);
     },
-    [updateAndPersist]
+    [runSyncedMutation]
   );
 
   const markNotificationsRead = useCallback(() => {
-    updateAndPersist((prev) => ({
+    const snapshot = stateRef.current;
+    setState((prev) => ({
       ...prev,
       notifications: prev.notifications.map((n) => ({ ...n, unread: false })),
     }));
-  }, [updateAndPersist]);
+
+    void runSyncedMutation(async () => {
+      await atomicaBackendClient.notifications.markAllRead();
+    }, snapshot);
+  }, [runSyncedMutation]);
 
   const resetDemoData = useCallback(() => {
-    const fresh = atomicaService.resetState();
-    setState(fresh);
-  }, []);
+    const snapshot = stateRef.current;
+    void runSyncedMutation(async () => {
+      const res = await atomicaBackendClient.workspace.reset();
+      if (res.data) {
+        setState(res.data);
+        stateRef.current = res.data;
+      }
+    }, snapshot);
+  }, [runSyncedMutation]);
 
   const value = useMemo<AtomicaContextValue>(
     () => ({
       state,
       hydrated,
+      dataMode: atomicaBackendClient.mode,
+      isSyncing: syncCount > 0,
+      apiError,
+      clearApiError,
       themePreference,
       resolvedTheme,
       setThemePreference,
@@ -502,6 +755,9 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       hydrated,
+      syncCount,
+      apiError,
+      clearApiError,
       themePreference,
       resolvedTheme,
       setThemePreference,

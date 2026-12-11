@@ -1,5 +1,6 @@
 export type ThemePreference = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
+export type UserGender = "female" | "male" | "unspecified";
 
 export type TimeOfDayBucket = "morning" | "afternoon" | "evening" | "anytime";
 
@@ -28,6 +29,7 @@ export interface UserProfile {
   firstName: string;
   fullName: string;
   email: string;
+  gender?: UserGender;
   roleOrFocus: string;
   initials: string;
   streakDays: number;

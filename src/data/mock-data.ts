@@ -6,6 +6,7 @@ export const INITIAL_ATOMICA_STATE: AtomicaState = {
     firstName: "Maya",
     fullName: "Maya Lin",
     email: "maya.lin@atomica.local",
+    gender: "unspecified",
     roleOrFocus: "Mindful Consistency • Week 6",
     initials: "ML",
     streakDays: 14,

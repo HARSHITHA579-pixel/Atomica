@@ -41,15 +41,15 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
 
-  /* Semantic Atomica warm palette tokens */
-  --color-atomica-burgundy: var(--atomica-burgundy);
-  --color-atomica-maroon: var(--atomica-maroon);
-  --color-atomica-terracotta: var(--atomica-terracotta);
+  /* Global Atomica Coral-Lavender-Blush tokens */
+  --color-atomica-coral: var(--atomica-coral);
+  --color-atomica-lavender: var(--atomica-lavender);
+  --color-atomica-blush: var(--atomica-blush);
   --color-atomica-rose: var(--atomica-rose);
-  --color-atomica-beige: var(--atomica-beige);
-  --color-atomica-espresso: var(--atomica-espresso);
+  --color-atomica-deep-rose: var(--atomica-deep-rose);
+  --color-atomica-periwinkle: var(--atomica-periwinkle);
+  --color-atomica-plum: var(--atomica-plum);
   --color-atomica-sage: var(--atomica-sage);
-  --color-atomica-ochre: var(--atomica-ochre);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -61,113 +61,117 @@
 
 :root {
   color-scheme: light;
-  --radius: 0.75rem;
+  --radius: 0.875rem;
 
-  /* Light theme — warm ivory canvas, clean warm white cards, deep burgundy & espresso */
-  --background: #fbf8f5;
-  --foreground: #21191a;
-  --card: #fffefd;
-  --card-elevated: #f8f2ec;
-  --card-foreground: #21191a;
-  --popover: #fffefd;
-  --popover-foreground: #21191a;
-  --primary: #542b35;
-  --primary-foreground: #fcf8f5;
-  --secondary: #f3e8e2;
-  --secondary-foreground: #542b35;
-  --muted: #f4ede8;
-  --muted-foreground: #6b5655;
-  --accent: #efe1d9;
-  --accent-foreground: #46232b;
-  --destructive: #a63d3d;
-  --border: rgba(33, 25, 26, 0.09);
-  --input: rgba(33, 25, 26, 0.16);
-  --ring: #793f49;
+  /* Light theme (Default) — Soft blush pink background, warm white cards, vibrant coral & soft lavender */
+  --background: #f5e4e7;
+  --foreground: #30202d;
+  --card: #fffdfc;
+  --card-elevated: #fdf5f6;
+  --card-foreground: #30202d;
+  --popover: #fffdfc;
+  --popover-foreground: #30202d;
 
-  --sidebar: #f5efe9;
-  --sidebar-foreground: #21191a;
-  --sidebar-primary: #542b35;
-  --sidebar-primary-foreground: #fcf8f5;
-  --sidebar-accent: #ecded7;
-  --sidebar-accent-foreground: #542b35;
-  --sidebar-border: rgba(33, 25, 26, 0.08);
-  --sidebar-ring: #793f49;
+  --primary: #ff6b6b;
+  --primary-foreground: #ffffff;
+  --secondary: #9b9bcc;
+  --secondary-foreground: #ffffff;
 
-  --atomica-burgundy: #542b35;
-  --atomica-maroon: #793f49;
-  --atomica-terracotta: #a65f57;
-  --atomica-rose: #c58c7c;
-  --atomica-beige: #d9b9a7;
-  --atomica-espresso: #21191a;
-  --atomica-sage: #3b7457;
-  --atomica-ochre: #b56542;
+  --muted: #f7ecee;
+  --muted-foreground: #665365;
+  --accent: #ededf8;
+  --accent-foreground: #30202d;
+  --destructive: #d9464f;
+  --border: rgba(48, 32, 45, 0.09);
+  --input: rgba(48, 32, 45, 0.14);
+  --ring: #ff6b6b;
 
-  --chart-1: #542b35;
-  --chart-2: #a65f57;
-  --chart-3: #3b7457;
-  --chart-4: #c58c7c;
-  --chart-5: #d9b9a7;
+  --sidebar: #fdf7f8;
+  --sidebar-foreground: #30202d;
+  --sidebar-primary: #ff6b6b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fbe0e3;
+  --sidebar-accent-foreground: #984d60;
+  --sidebar-border: rgba(48, 32, 45, 0.07);
+  --sidebar-ring: #ff6b6b;
 
-  --card-shadow: 0 1px 2px rgba(33, 25, 26, 0.04), 0 8px 24px -14px rgba(84, 43, 53, 0.1);
-  --card-shadow-hover: 0 2px 6px rgba(33, 25, 26, 0.05), 0 14px 30px -14px rgba(84, 43, 53, 0.16);
+  --atomica-coral: #ff6b6b;
+  --atomica-lavender: #9b9bcc;
+  --atomica-blush: #e9c7cc;
+  --atomica-rose: #c87983;
+  --atomica-deep-rose: #984d60;
+  --atomica-periwinkle: #686da0;
+  --atomica-plum: #30202d;
+  --atomica-sage: #3d7d62;
+
+  --chart-1: #ff6b6b;
+  --chart-2: #9b9bcc;
+  --chart-3: #c87983;
+  --chart-4: #3d7d62;
+  --chart-5: #984d60;
+
+  --card-shadow: 0 2px 6px rgba(48, 32, 45, 0.04), 0 14px 32px -16px rgba(200, 121, 131, 0.2);
+  --card-shadow-hover: 0 4px 12px rgba(48, 32, 45, 0.06), 0 18px 38px -16px rgba(255, 107, 107, 0.24);
 
   accent-color: var(--primary);
-  scrollbar-color: rgba(107, 86, 85, 0.35) transparent;
+  scrollbar-color: rgba(152, 77, 96, 0.3) transparent;
 }
 
 .dark {
   color-scheme: dark;
 
-  /* Dark theme (default) — warm near-black espresso canvas, warm charcoal cards, burgundy & terracotta */
-  --background: #151011;
-  --foreground: #f5ede8;
-  --card: #21191a;
-  --card-elevated: #281f20;
-  --card-foreground: #f5ede8;
-  --popover: #261d1e;
-  --popover-foreground: #f5ede8;
-  --primary: #a65f57;
-  --primary-foreground: #fbf7f4;
-  --secondary: #2d2224;
-  --secondary-foreground: #efe3dc;
-  --muted: #281f21;
-  --muted-foreground: #c4ada3;
-  --accent: #382328;
-  --accent-foreground: #f2e2da;
-  --destructive: #d4736c;
-  --border: rgba(217, 185, 167, 0.11);
-  --input: rgba(217, 185, 167, 0.18);
-  --ring: #c58c7c;
+  /* Dark theme — Very dark near-black canvas with vibrant coral, lavender & rose-plum cards/highlights */
+  --background: #0d0a0d;
+  --foreground: #fffdfc;
+  --card: #1b141a;
+  --card-elevated: #241b23;
+  --card-foreground: #fffdfc;
+  --popover: #221921;
+  --popover-foreground: #fffdfc;
 
-  --sidebar: #1a1314;
-  --sidebar-foreground: #f5ede8;
-  --sidebar-primary: #a65f57;
-  --sidebar-primary-foreground: #fbf7f4;
-  --sidebar-accent: rgba(121, 63, 73, 0.34);
-  --sidebar-accent-foreground: #f5e9e2;
-  --sidebar-border: rgba(217, 185, 167, 0.09);
-  --sidebar-ring: #c58c7c;
+  --primary: #ff6b6b;
+  --primary-foreground: #ffffff;
+  --secondary: #9b9bcc;
+  --secondary-foreground: #ffffff;
 
-  --atomica-burgundy: #542b35;
-  --atomica-maroon: #793f49;
-  --atomica-terracotta: #b86c63;
-  --atomica-rose: #c58c7c;
-  --atomica-beige: #d9b9a7;
-  --atomica-espresso: #21191a;
-  --atomica-sage: #6ea788;
-  --atomica-ochre: #d4896c;
+  --muted: #261d25;
+  --muted-foreground: #d8c8d2;
+  --accent: #2b2944;
+  --accent-foreground: #fffdfc;
+  --destructive: #ff7a82;
+  --border: rgba(233, 199, 204, 0.14);
+  --input: rgba(233, 199, 204, 0.2);
+  --ring: #ff6b6b;
 
-  --chart-1: #b86c63;
-  --chart-2: #c58c7c;
-  --chart-3: #6ea788;
-  --chart-4: #d9b9a7;
-  --chart-5: #793f49;
+  --sidebar: #130e13;
+  --sidebar-foreground: #fffdfc;
+  --sidebar-primary: #ff6b6b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(255, 107, 107, 0.2);
+  --sidebar-accent-foreground: #fffdfc;
+  --sidebar-border: rgba(233, 199, 204, 0.11);
+  --sidebar-ring: #ff6b6b;
 
-  --card-shadow: 0 1px 0 rgba(217, 185, 167, 0.04) inset, 0 12px 30px -16px rgba(0, 0, 0, 0.6);
-  --card-shadow-hover: 0 1px 0 rgba(217, 185, 167, 0.07) inset, 0 16px 36px -14px rgba(0, 0, 0, 0.72);
+  --atomica-coral: #ff6b6b;
+  --atomica-lavender: #9b9bcc;
+  --atomica-blush: #e9c7cc;
+  --atomica-rose: #c87983;
+  --atomica-deep-rose: #ff9499;
+  --atomica-periwinkle: #b9bae6;
+  --atomica-plum: #30202d;
+  --atomica-sage: #76c7a3;
+
+  --chart-1: #ff6b6b;
+  --chart-2: #9b9bcc;
+  --chart-3: #c87983;
+  --chart-4: #76c7a3;
+  --chart-5: #e9c7cc;
+
+  --card-shadow: 0 1px 0 rgba(255, 253, 252, 0.05) inset, 0 14px 36px -16px rgba(0, 0, 0, 0.72);
+  --card-shadow-hover: 0 1px 0 rgba(255, 107, 107, 0.16) inset, 0 18px 42px -14px rgba(155, 155, 204, 0.18);
 
   accent-color: var(--primary);
-  scrollbar-color: rgba(217, 185, 167, 0.25) transparent;
+  scrollbar-color: rgba(233, 199, 204, 0.28) transparent;
 }
 
 @layer base {
@@ -181,6 +185,15 @@
 
   body {
     @apply bg-background text-foreground;
+    background-image: linear-gradient(155deg, #fdf5f6 0%, #f4dfe3 52%, #e9c7cc 100%);
+    background-attachment: fixed;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(55% 42% at 15% 0%, rgba(255, 107, 107, 0.13), transparent 70%),
+      radial-gradient(50% 40% at 88% 14%, rgba(155, 155, 204, 0.14), transparent 72%);
+    background-attachment: fixed;
   }
 
   :where(a:any-link, button, input, textarea, select, [tabindex]):focus-visible {
@@ -194,7 +207,7 @@
 }
 
 .atomica-card {
-  border-radius: 18px;
+  border-radius: 24px;
   background-color: var(--card);
   border: 1px solid var(--border);
   box-shadow: var(--card-shadow);
@@ -203,7 +216,35 @@
 
 .atomica-card-interactive:hover {
   box-shadow: var(--card-shadow-hover);
-  border-color: color-mix(in oklab, var(--atomica-rose) 32%, var(--border));
+  border-color: color-mix(in oklab, var(--primary) 34%, var(--border));
+}
+
+.blush-gradient-card {
+  border-radius: 24px;
+  background-image: linear-gradient(135deg, #ff6b6b 0%, #c87983 48%, #9b9bcc 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 18px 40px -18px rgba(255, 107, 107, 0.42);
+}
+
+.dark .blush-gradient-card {
+  background-image: linear-gradient(135deg, #ff6b6b 0%, #b4556d 48%, #9b9bcc 100%);
+  color: #ffffff;
+  border: 1px solid rgba(233, 199, 204, 0.22);
+  box-shadow: 0 18px 42px -18px rgba(255, 107, 107, 0.28);
+}
+
+.blush-pill-btn {
+  border-radius: 9999px;
+  background-color: #ffffff;
+  color: #30202d;
+  box-shadow: 0 4px 14px -4px rgba(48, 32, 45, 0.18);
+  transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.blush-pill-btn:hover {
+  background-color: #fdf5f6;
+  box-shadow: 0 8px 20px -6px rgba(48, 32, 45, 0.24);
 }
 
 .tabular-nums {

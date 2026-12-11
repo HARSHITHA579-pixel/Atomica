@@ -5,9 +5,11 @@ import Link from "next/link";
 import { Bell, CheckCheck, Menu, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "cn";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useAtomica } from "@/context/atomica-context";
+import { formatLocalDisplayDate, getLocalGreeting } from "@/lib/date-utils";
 
 const MOTIVATIONAL_LINES = [
   "Small deliberate choices today compound quietly into who you become.",
@@ -44,18 +46,8 @@ export function TopHeader({
 
   useEffect(() => {
     const now = new Date();
-    const hour = now.getHours();
-    const greeting =
-      hour < 12
-        ? "Good morning"
-        : hour < 17
-          ? "Good afternoon"
-          : "Good evening";
-    const formattedDate = new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-    }).format(now);
+    const greeting = getLocalGreeting(now);
+    const formattedDate = formatLocalDisplayDate(now);
     const lineIdx = now.getDate() % MOTIVATIONAL_LINES.length;
     setDateInfo({ greeting, formattedDate, lineIdx });
   }, []);
@@ -110,8 +102,9 @@ export function TopHeader({
         </div>
       </div>
 
-      {/* Actions: Notification Popover + Avatar */}
+      {/* Actions: Theme Toggle + Notification Popover + Avatar */}
       <div className="flex items-center gap-2.5 self-center sm:self-start">
+        <ThemeToggle variant="icon" />
         <div ref={panelRef} className="relative">
           <button
             type="button"
@@ -124,7 +117,7 @@ export function TopHeader({
             {unreadCount > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-2.5 right-2.5 size-2 rounded-full bg-atomica-terracotta ring-2 ring-card"
+                className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary ring-2 ring-card"
               />
             )}
           </button>
@@ -191,10 +184,10 @@ export function TopHeader({
         <Link
           href="/settings"
           aria-label={`Profile settings for ${state.user.fullName}`}
-          className="flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pr-3 pl-1 shadow-xs transition-colors hover:bg-secondary/70"
+          className="flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pr-3 pl-1 shadow-xs transition-colors hover:bg-muted/75"
         >
-          <Avatar className="size-8 ring-1 ring-atomica-rose/35">
-            <AvatarFallback className="bg-atomica-burgundy text-xs font-semibold text-[#fbf7f4]">
+          <Avatar className="size-8 ring-1 ring-primary/35">
+            <AvatarFallback className="bg-gradient-to-br from-[#FF6B6B] to-[#9B9BCC] text-xs font-semibold text-white">
               {state.user.initials}
             </AvatarFallback>
           </Avatar>

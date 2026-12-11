@@ -22,14 +22,14 @@ export function TodaysImprovementCard() {
     >
       <div className="relative z-10 flex h-full flex-col justify-between gap-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full bg-accent text-atomica-periwinkle">
               <Compass className="size-[18px]" />
             </span>
             <div>
               <h2
                 id="todays-improvement-heading"
-                className="text-base font-semibold tracking-tight text-foreground"
+                className="font-editorial text-lg font-semibold tracking-tight text-foreground"
               >
                 Today&apos;s One Improvement
               </h2>
@@ -40,7 +40,7 @@ export function TodaysImprovementCard() {
           </div>
 
           {activeItem && !allDismissed && (
-            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
+            <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-secondary-foreground">
               {activeItem.expectedLift}
             </span>
           )}
@@ -53,7 +53,7 @@ export function TodaysImprovementCard() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl border border-dashed border-border/80 bg-muted/30 p-4 text-sm text-muted-foreground"
+              className="rounded-[20px] border border-dashed border-border/80 bg-muted/40 p-4 text-sm text-muted-foreground"
             >
               You&apos;ve cleared today&apos;s micro-experiments. Focus on what&apos;s already working — new gentle suggestions arrive tomorrow.
             </motion.div>
@@ -66,13 +66,13 @@ export function TodaysImprovementCard() {
               transition={{ duration: 0.2 }}
               className="space-y-3"
             >
-              <div className="rounded-2xl border border-border/75 bg-muted/35 p-4">
+              <div className="rounded-[20px] bg-muted/70 p-4">
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-muted-foreground">
-                  <span className="rounded-full bg-card px-2 py-0.5 text-foreground/85 ring-1 ring-border">
+                  <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-semibold text-[#30202D] ring-1 ring-border/60">
                     {activeItem.estimatedTime}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <ArrowRight className="size-3 text-primary" />
+                    <ArrowRight className="size-3 text-atomica-deep-rose" />
                     {activeItem.cue}
                   </span>
                 </div>
@@ -82,7 +82,7 @@ export function TodaysImprovementCard() {
                 </h3>
 
                 <div className="mt-2.5 space-y-1">
-                  <div className="text-[11px] font-semibold tracking-wider text-primary uppercase">
+                  <div className="text-[11px] font-semibold tracking-wider text-atomica-deep-rose uppercase">
                     Why it matters
                   </div>
                   <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
@@ -94,7 +94,7 @@ export function TodaysImprovementCard() {
               {activeItem.status === "accepted" ? (
                 <div
                   role="status"
-                  className="flex items-center justify-between gap-3 rounded-xl border border-atomica-sage/30 bg-atomica-sage/10 px-3.5 py-2.5 text-xs font-medium text-atomica-sage"
+                  className="flex items-center justify-between gap-3 rounded-full bg-secondary px-4 py-2.5 text-xs font-semibold text-secondary-foreground"
                 >
                   <span className="flex items-center gap-2">
                     <Sparkles className="size-4 shrink-0" />
@@ -109,7 +109,7 @@ export function TodaysImprovementCard() {
                     onClick={() =>
                       respondToImprovement(activeItem.id, "accepted")
                     }
-                    className="h-10 flex-1 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
+                    className="h-10 flex-1 rounded-full bg-gradient-to-r from-[#FF6B6B] to-[#9B9BCC] text-white shadow-xs hover:opacity-95"
                   >
                     <Check className="size-4" />
                     Accept 1% shift
@@ -120,7 +120,7 @@ export function TodaysImprovementCard() {
                     onClick={() =>
                       respondToImprovement(activeItem.id, "dismissed")
                     }
-                    className="h-10 rounded-xl px-4"
+                    className="h-10 rounded-full bg-[#FFFFFF] px-4 text-[#30202D] hover:bg-muted"
                   >
                     <X className="size-4" />
                     Dismiss
