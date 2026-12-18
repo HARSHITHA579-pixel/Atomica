@@ -1,19 +1,31 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { MessageCircleHeart, Sparkles } from "lucide-react";
+import { MessageCircleHeart, RotateCw, Sparkles } from "lucide-react";
 import { useAtomica } from "@/context/atomica-context";
 
 export function AiCompanionInsightCard() {
   const router = useRouter();
-  const { state, setDraftCompanionPrompt } = useAtomica();
-  const { insight, user } = state;
+  const { state, setDraftCompanionPrompt, generateRecommendations } =
+    useAtomica();
+  const { insight, user, improvements } = state;
+  const [refreshing, setRefreshing] = useState(false);
+  const hasPendingImprovements = improvements.some((i) => i.status === "pending");
 
   const handleTalkToCompanion = () => {
-    setDraftCompanionPrompt(insight.relatedPrompt);
+    setDraftCompanionPrompt(insight.relatedPrompt || "Help me understand my day.");
     router.push("/companion");
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await generateRecommendations();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -53,14 +65,27 @@ export function AiCompanionInsightCard() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <button
-            type="button"
-            onClick={handleTalkToCompanion}
-            className="blush-pill-btn inline-flex h-10 items-center gap-2 px-4 text-sm font-semibold"
-          >
-            <MessageCircleHeart className="size-4 text-[#FF6B6B]" />
-            Talk to AI Companion
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTalkToCompanion}
+              className="blush-pill-btn inline-flex h-10 items-center gap-2 px-4 text-sm font-semibold"
+            >
+              <MessageCircleHeart className="size-4 text-[#FF6B6B]" />
+              Talk to AI Companion
+            </button>
+            {!hasPendingImprovements && (
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={() => void handleRefresh()}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/20 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/30"
+              >
+                <RotateCw className={refreshing ? "size-3.5 animate-spin" : "size-3.5"} />
+                {refreshing ? "Refreshing..." : "Refresh insight"}
+              </button>
+            )}
+          </div>
           <span className="text-xs text-[#FFFDFC]/80">
             Personalized to your weekly rhythm
           </span>

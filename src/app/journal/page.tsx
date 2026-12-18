@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useMemo, useState, type SubmitEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -11,14 +11,19 @@ import {
   Send,
   Sparkles,
   Tag,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { JournalCalendar } from "@/components/journal/journal-calendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAtomica } from "@/context/atomica-context";
-import type { MoodTag } from "@/types/atomica";
+import { getLocalDateKey } from "@/lib/date-utils";
+import { normalizeUnknownError } from "@/services/api-client";
+import { atomicaBackendClient } from "@/services/atomica-client";
+import type { JournalEntry, MoodTag } from "@/types/atomica";
 
 const MOODS: ("All" | MoodTag)[] = [
   "All",
@@ -41,13 +46,33 @@ const ACTIVITY_TAGS = [
 ];
 
 export default function JournalPage() {
-  const { state, addJournalEntry } = useAtomica();
+  return (
+    <AuthGuard>
+      <JournalContent />
+    </AuthGuard>
+  );
+}
+
+function JournalContent() {
+  const { state, addJournalEntry, deleteJournalEntry, handleUnauthorizedError } =
+    useAtomica();
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [moodFilter, setMoodFilter] = useState<"All" | MoodTag>("All");
   const [tagFilter, setTagFilter] = useState<string>("All");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [calYear, setCalYear] = useState(2026);
-  const [calMonth, setCalMonth] = useState(11); // December (0-indexed)
+  const [calYear, setCalYear] = useState<number>(() =>
+    Number(getLocalDateKey().split("-")[0])
+  );
+  const [calMonth, setCalMonth] = useState<number>(
+    () => Number(getLocalDateKey().split("-")[1]) - 1
+  );
+
+  const [entries, setEntries] = useState<JournalEntry[]>(state.journalEntries);
+  const [totalCount, setTotalCount] = useState<number>(state.journalEntries.length);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingEntries, setLoadingEntries] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const [draft, setDraft] = useState("");
   const [draftMood, setDraftMood] = useState<MoodTag>("Calm");
@@ -57,6 +82,77 @@ export default function JournalPage() {
 
   const searchId = useId();
   const entryId = useId();
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchPage = async () => {
+      setLoadingEntries(true);
+      try {
+        const res = await atomicaBackendClient.journal.listEntries({
+          dateKey: selectedDate ?? undefined,
+          mood: moodFilter === "All" ? undefined : moodFilter,
+          tag: tagFilter === "All" ? undefined : tagFilter,
+          query: debouncedQuery || undefined,
+          limit: 10,
+        });
+        if (active && res.data) {
+          setEntries(res.data.items);
+          setNextCursor(res.data.nextCursor);
+          setTotalCount(res.data.totalCount ?? res.data.items.length);
+        }
+      } catch (err) {
+        handleUnauthorizedError(err);
+      } finally {
+        if (active) setLoadingEntries(false);
+      }
+    };
+
+    void fetchPage();
+    return () => {
+      active = false;
+    };
+  }, [
+    selectedDate,
+    moodFilter,
+    tagFilter,
+    debouncedQuery,
+    state.journalEntries.length,
+    handleUnauthorizedError,
+  ]);
+
+  const handleLoadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await atomicaBackendClient.journal.listEntries({
+        dateKey: selectedDate ?? undefined,
+        mood: moodFilter === "All" ? undefined : moodFilter,
+        tag: tagFilter === "All" ? undefined : tagFilter,
+        query: debouncedQuery || undefined,
+        cursor: nextCursor,
+        limit: 10,
+      });
+      if (res.data) {
+        const data = res.data;
+        setEntries((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...data.items.filter((i) => !seen.has(i.id))];
+        });
+        setNextCursor(data.nextCursor);
+      }
+    } catch (err) {
+      if (!handleUnauthorizedError(err)) {
+        void normalizeUnknownError(err);
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const entryDates = useMemo(
     () => new Set(state.journalEntries.map((e) => e.dateKey)),
@@ -68,22 +164,6 @@ export default function JournalPage() {
     state.journalEntries.forEach((e) => e.tags.forEach((t) => set.add(t)));
     return ["All", ...Array.from(set)];
   }, [state.journalEntries]);
-
-  const filteredEntries = useMemo(() => {
-    return state.journalEntries.filter((entry) => {
-      const matchesMood = moodFilter === "All" || entry.mood === moodFilter;
-      const matchesDate = !selectedDate || entry.dateKey === selectedDate;
-      const matchesTag =
-        tagFilter === "All" || entry.tags.includes(tagFilter);
-      const q = query.trim().toLowerCase();
-      const matchesQuery =
-        !q ||
-        entry.content.toLowerCase().includes(q) ||
-        entry.mood.toLowerCase().includes(q) ||
-        entry.tags.some((t) => t.toLowerCase().includes(q));
-      return matchesMood && matchesDate && matchesTag && matchesQuery;
-    });
-  }, [state.journalEntries, moodFilter, selectedDate, tagFilter, query]);
 
   const handleChangeMonth = (delta: number) => {
     const next = new Date(calYear, calMonth + delta, 1);
@@ -313,7 +393,7 @@ export default function JournalPage() {
                     {selectedDate
                       ? `Entries on ${selectedDate}`
                       : "Journal History"}{" "}
-                    ({filteredEntries.length})
+                    ({totalCount})
                   </h2>
                 </div>
 
@@ -374,7 +454,7 @@ export default function JournalPage() {
             </div>
 
             <ul className="space-y-3.5">
-              {filteredEntries.map((entry, idx) => (
+              {entries.map((entry, idx) => (
                 <motion.li
                   key={entry.id}
                   initial={{ opacity: 0, y: 8 }}
@@ -399,6 +479,14 @@ export default function JournalPage() {
                       <span className="rounded-full bg-secondary/20 px-2.5 py-0.5 text-[11px] font-semibold text-atomica-periwinkle tabular-nums">
                         Energy ~{entry.energyAtTime}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => void deleteJournalEntry(entry.id)}
+                        aria-label={`Delete journal entry from ${entry.dateKey}`}
+                        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
                     </div>
                   </div>
 
@@ -430,7 +518,7 @@ export default function JournalPage() {
                 </motion.li>
               ))}
 
-              {filteredEntries.length === 0 && (
+              {!loadingEntries && entries.length === 0 && (
                 <li className="atomica-card flex flex-col items-center gap-3 p-8 text-center">
                   <p className="text-sm text-muted-foreground">
                     No reflections match the selected date or filters.
@@ -450,6 +538,20 @@ export default function JournalPage() {
                 </li>
               )}
             </ul>
+
+            {nextCursor && (
+              <div className="flex justify-center pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loadingMore}
+                  onClick={() => void handleLoadMore()}
+                  className="blush-pill-btn rounded-full px-5 text-xs font-semibold"
+                >
+                  {loadingMore ? "Loading..." : "Load more"}
+                </Button>
+              </div>
+            )}
           </section>
         )}
       </div>

@@ -1,4 +1,5 @@
 import React from "react";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { EnergyOverviewCard } from "@/components/dashboard/energy-overview-card";
 import { DailyHabitsCard } from "@/components/dashboard/daily-habits-card";
 import { AiCompanionInsightCard } from "@/components/dashboard/ai-companion-insight-card";
@@ -8,7 +9,8 @@ import { WeeklyOverviewCard } from "@/components/dashboard/weekly-overview-card"
 
 export default function OverviewPage() {
   return (
-    <div className="space-y-6 pb-8">
+    <AuthGuard>
+      <div className="space-y-6 pb-8">
       {/* A. Prominent Hero Energy Overview */}
       <EnergyOverviewCard />
 
@@ -33,6 +35,7 @@ export default function OverviewPage() {
           <WeeklyOverviewCard />
         </div>
       </div>
-    </div>
+      </div>
+    </AuthGuard>
   );
 }

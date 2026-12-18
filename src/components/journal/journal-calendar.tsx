@@ -24,7 +24,7 @@ export function JournalCalendar({
   onSelectDate,
   onChangeMonth,
 }: JournalCalendarProps) {
-  const [todayKey, setTodayKey] = useState("2026-12-12");
+  const [todayKey, setTodayKey] = useState(() => getLocalDateKey());
 
   useEffect(() => {
     setTodayKey(getLocalDateKey());

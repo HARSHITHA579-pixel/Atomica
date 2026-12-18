@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Calendar, Sparkles, Zap } from "lucide-react";
 import { cn } from "cn";
@@ -27,9 +27,10 @@ export function AiDailySummaryTrigger({
   collapsed = false,
   onNavigate,
 }: AiDailySummaryTriggerProps) {
-  const { state } = useAtomica();
+  const { state, dailySummary, refreshDailySummary } = useAtomica();
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(false);
 
   const recentDates = useMemo(() => {
     const seen = new Set<string>();
@@ -40,41 +41,27 @@ export function AiDailySummaryTrigger({
     return Array.from(seen);
   }, [state.journalEntries]);
 
-  const dailySummary = useMemo(() => {
-    const scope = selectedDate
-      ? state.journalEntries.filter((e) => e.dateKey === selectedDate)
-      : state.journalEntries.slice(0, 2);
-
-    if (scope.length === 0) {
-      return {
-        heading: selectedDate
-          ? `No entries logged on ${selectedDate}`
-          : "Your journal is ready",
-        body: "Writing even two honest sentences helps Aura surface gentle energy and mood patterns over time.",
-        mood: "Quiet Day",
-        energyAtTime: null as number | null,
-        tags: [] as string[],
-        entryCount: 0,
-      };
-    }
-
-    const lead = scope[0];
-    const uniqueTags = Array.from(new Set(scope.flatMap((e) => e.tags))).slice(
-      0,
-      4
-    );
-
-    return {
-      heading: selectedDate
-        ? `Summary for ${selectedDate}`
-        : "AI Daily Summary",
-      body: `You felt primarily ${lead.mood.toLowerCase()} with an estimated energy level around ${lead.energyAtTime}/100. Themes that stood out: ${uniqueTags.join(", ") || "mindful pacing"}. ${lead.aiReflection ?? ""}`,
-      mood: lead.mood,
-      energyAtTime: lead.energyAtTime,
-      tags: uniqueTags,
-      entryCount: scope.length,
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setLoadingSummary(true);
+    void refreshDailySummary(selectedDate ?? undefined).finally(() => {
+      if (active) setLoadingSummary(false);
+    });
+    return () => {
+      active = false;
     };
-  }, [selectedDate, state.journalEntries]);
+  }, [open, selectedDate, refreshDailySummary]);
+
+  const activeSummary = dailySummary ?? {
+    heading: selectedDate ? `Summary for ${selectedDate}` : "AI Daily Summary",
+    body: "Add a reflection and Aura will summarize your mood, energy, and standout themes here.",
+    mood: "Quiet Day",
+    energyAtTime: null as number | null,
+    tags: [] as string[],
+    entryCount: 0,
+    generatedAt: "",
+  };
 
   const triggerButton = (
     <button
@@ -175,27 +162,29 @@ export function AiDailySummaryTrigger({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#FFFDFC]/90">
                   <Sparkles className="size-3.5" />
-                  <span>{dailySummary.heading}</span>
+                  <span>
+                    {loadingSummary ? "Updating summary..." : activeSummary.heading}
+                  </span>
                 </div>
                 <span className="blush-pill-btn px-3 py-1 text-[11px] font-semibold">
-                  Tone: {dailySummary.mood}
+                  Tone: {activeSummary.mood}
                 </span>
               </div>
 
               <p className="text-sm leading-relaxed text-[#FFFDFC]/95">
-                {dailySummary.body}
+                {activeSummary.body}
               </p>
 
-              {(dailySummary.energyAtTime !== null ||
-                dailySummary.tags.length > 0) && (
+              {(activeSummary.energyAtTime !== null ||
+                activeSummary.tags.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  {dailySummary.energyAtTime !== null && (
+                  {activeSummary.energyAtTime !== null && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
                       <Zap className="size-3" />
-                      ~{dailySummary.energyAtTime}% Energy
+                      ~{activeSummary.energyAtTime}% Energy
                     </span>
                   )}
-                  {dailySummary.tags.map((tag) => (
+                  {activeSummary.tags.map((tag) => (
                     <span
                       key={tag}
                       className="rounded-full bg-white/18 px-2.5 py-0.5 text-[11px] font-medium text-white"
@@ -210,8 +199,8 @@ export function AiDailySummaryTrigger({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
             <span className="text-muted-foreground">
-              {dailySummary.entryCount > 0
-                ? `Based on ${dailySummary.entryCount} recent ${dailySummary.entryCount === 1 ? "entry" : "entries"}`
+              {activeSummary.entryCount > 0
+                ? `Based on ${activeSummary.entryCount} ${activeSummary.entryCount === 1 ? "entry" : "entries"}`
                 : "Log a reflection in My Journal anytime"}
             </span>
             <div className="flex items-center gap-2">

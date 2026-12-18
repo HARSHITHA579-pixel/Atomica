@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "cn";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { OneSmallChangeCard } from "@/components/habits/one-small-change-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,14 @@ const FREQUENCIES: HabitFrequency[] = [
 ];
 
 export default function HabitsPage() {
+  return (
+    <AuthGuard>
+      <HabitsContent />
+    </AuthGuard>
+  );
+}
+
+function HabitsContent() {
   const { state, hydrated, toggleHabit, addHabit, updateHabitSettings } =
     useAtomica();
 

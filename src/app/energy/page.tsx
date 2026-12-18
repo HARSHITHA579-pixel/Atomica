@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -29,19 +29,15 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "cn";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { EnergyMeditationGauge } from "@/components/energy/energy-meditation-gauge";
 import { useAtomica } from "@/context/atomica-context";
-import type { EnergyContributor } from "@/types/atomica";
+import { getUserTimeZone } from "@/lib/date-utils";
+import { atomicaBackendClient } from "@/services/atomica-client";
+import type { EnergyContributor, EnergyHistoryPoint } from "@/types/atomica";
 
 type DayWindowFilter = "all" | "morning" | "afternoon" | "evening";
 type TrendRangeFilter = "7d" | "14d" | "30d";
-
-const EXTENDED_30D_POINTS = [
-  { date: "Nov 12", score: 67, sleepHours: 6.4, recovery: 65 },
-  { date: "Nov 16", score: 69, sleepHours: 6.6, recovery: 67 },
-  { date: "Nov 20", score: 73, sleepHours: 7.0, recovery: 71 },
-  { date: "Nov 23", score: 70, sleepHours: 6.8, recovery: 69 },
-];
 
 const CONTRIBUTOR_ICONS: Record<EnergyContributor["id"], React.ElementType> = {
   sleep: BedDouble,
@@ -57,11 +53,44 @@ const PHASE_ICONS = {
 } as const;
 
 export default function EnergyPage() {
-  const { state, hydrated, updateContributorScore } = useAtomica();
+  return (
+    <AuthGuard>
+      <EnergyContent />
+    </AuthGuard>
+  );
+}
+
+function EnergyContent() {
+  const { state, hydrated, updateContributorScore, handleUnauthorizedError } =
+    useAtomica();
   const { energy } = state;
 
   const [dayWindow, setDayWindow] = useState<DayWindowFilter>("all");
   const [trendRange, setTrendRange] = useState<TrendRangeFilter>("14d");
+  const [historicalPoints, setHistoricalPoints] = useState<EnergyHistoryPoint[]>(
+    energy.historicalTrend
+  );
+
+  useEffect(() => {
+    let active = true;
+    const loadTrend = async () => {
+      try {
+        const res = await atomicaBackendClient.energy.getHistoricalTrend({
+          range: trendRange,
+          timezone: getUserTimeZone(),
+        });
+        if (active && res.data) {
+          setHistoricalPoints(res.data.points);
+        }
+      } catch (err) {
+        handleUnauthorizedError(err);
+      }
+    };
+    void loadTrend();
+    return () => {
+      active = false;
+    };
+  }, [trendRange, energy.score, handleUnauthorizedError]);
 
   const filteredHourly = useMemo(() => {
     if (dayWindow === "morning") {
@@ -76,15 +105,7 @@ export default function EnergyPage() {
     return energy.hourly;
   }, [energy.hourly, dayWindow]);
 
-  const filteredHistory = useMemo(() => {
-    if (trendRange === "7d") {
-      return energy.historicalTrend.slice(-4);
-    }
-    if (trendRange === "30d") {
-      return [...EXTENDED_30D_POINTS, ...energy.historicalTrend];
-    }
-    return energy.historicalTrend;
-  }, [energy.historicalTrend, trendRange]);
+  const filteredHistory = historicalPoints;
 
   const positiveFactors = energy.factors.filter((f) => f.kind === "positive");
   const negativeFactors = energy.factors.filter((f) => f.kind === "negative");

@@ -34,7 +34,23 @@ export function WeeklyOverviewCard() {
       0
     );
     const topStreak = habits.reduce((max, h) => Math.max(max, h.streak), 0);
-    return { avgEnergy, avgConsistency, totalCompleted, topStreak };
+    const mid = Math.max(1, Math.floor(weeklyOverview.length / 2));
+    const earlier = weeklyOverview.slice(0, mid);
+    const recent = weeklyOverview.slice(mid);
+    const earlierAvg =
+      earlier.reduce((acc, d) => acc + d.habitsPct, 0) / Math.max(1, earlier.length);
+    const recentAvg =
+      recent.reduce((acc, d) => acc + d.habitsPct, 0) / Math.max(1, recent.length);
+    const deltaNum =
+      weeklyOverview.length >= 2 ? Math.round(recentAvg - earlierAvg) : 0;
+    const consistencyDeltaLabel = `${deltaNum >= 0 ? "+" : ""}${deltaNum}%`;
+    return {
+      avgEnergy,
+      avgConsistency,
+      totalCompleted,
+      topStreak,
+      consistencyDeltaLabel,
+    };
   }, [weeklyOverview, habits]);
 
   return (
@@ -83,7 +99,7 @@ export function WeeklyOverviewCard() {
               {summary.avgConsistency}%
             </span>
             <span className="text-[11px] font-semibold text-atomica-deep-rose">
-              +6%
+              {summary.consistencyDeltaLabel}
             </span>
           </div>
         </div>

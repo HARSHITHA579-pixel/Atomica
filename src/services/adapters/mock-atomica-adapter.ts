@@ -422,6 +422,16 @@ export const mockAtomicaAdapter: AtomicaBackendClient = {
     async signOut() {
       return okResponse({ signedOut: true });
     },
+    async deleteAccount() {
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.removeItem(STATE_STORAGE_KEY);
+        } catch {
+          // Ignore
+        }
+      }
+      return okResponse({ deleted: true });
+    },
   },
 
   profile: {

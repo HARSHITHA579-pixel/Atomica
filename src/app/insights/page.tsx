@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -23,13 +23,57 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "cn";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { useAtomica } from "@/context/atomica-context";
+import { getUserTimeZone } from "@/lib/date-utils";
+import { atomicaBackendClient } from "@/services/atomica-client";
+import type { InsightsBundleResponse } from "@/types/api-contracts";
 
 export default function InsightsPage() {
-  const { state, hydrated } = useAtomica();
+  return (
+    <AuthGuard>
+      <InsightsContent />
+    </AuthGuard>
+  );
+}
 
-  const positivePatterns = state.patterns.filter((p) => p.impact === "positive");
-  const negativePatterns = state.patterns.filter((p) => p.impact === "attention");
+function InsightsContent() {
+  const { state, hydrated, handleUnauthorizedError } = useAtomica();
+  const [bundle, setBundle] = useState<InsightsBundleResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadInsights = async () => {
+      try {
+        const res = await atomicaBackendClient.insights.getBundle({
+          timezone: getUserTimeZone(),
+          window: "4w",
+        });
+        if (active && res.data) {
+          setBundle(res.data);
+        }
+      } catch (err) {
+        handleUnauthorizedError(err);
+      }
+    };
+    void loadInsights();
+    return () => {
+      active = false;
+    };
+  }, [handleUnauthorizedError]);
+
+  const weeklyOverview = bundle?.weeklyOverview ?? state.weeklyOverview;
+  const monthlyConsistency = bundle?.monthlyConsistency ?? state.monthlyConsistency;
+  const energyCorrelations = bundle?.energyCorrelations ?? state.energyCorrelations;
+  const improvementHistory = bundle?.improvementHistory ?? state.improvementHistory;
+  const patterns = bundle?.patterns ?? state.patterns;
+  const monthlyReflection =
+    bundle?.monthlyReflection ??
+    "Over the last four weeks, your consistency climbed gently from 61% to 79%. The biggest shift isn't doing more — it's protecting your quiet mornings and taking a brief walk before afternoon fatigue builds.";
+  const fourWeekLiftLabel = bundle?.fourWeekLiftLabel ?? "+18% 4-week lift";
+
+  const positivePatterns = patterns.filter((p) => p.impact === "positive");
+  const negativePatterns = patterns.filter((p) => p.impact === "attention");
 
   return (
     <div className="space-y-6 pb-8">
@@ -53,11 +97,11 @@ export default function InsightsPage() {
               </span>
             </div>
             <p className="max-w-3xl text-sm leading-relaxed text-white/90">
-              Over the last four weeks, your consistency climbed gently from 61% to 79%. The biggest shift isn&apos;t doing more — it&apos;s protecting your quiet mornings and taking a brief walk before afternoon fatigue builds.
+              {monthlyReflection}
             </p>
           </div>
           <span className="w-fit shrink-0 rounded-full bg-white/22 px-3 py-1 text-xs font-semibold text-white tabular-nums backdrop-blur-xs">
-            +18% 4-week lift
+            {fourWeekLiftLabel}
           </span>
         </div>
       </motion.section>
@@ -93,7 +137,7 @@ export default function InsightsPage() {
                 initialDimension={{ width: 520, height: 208 }}
               >
                 <AreaChart
-                  data={state.weeklyOverview}
+                  data={weeklyOverview}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
                 >
                   <defs>
@@ -177,7 +221,7 @@ export default function InsightsPage() {
                 initialDimension={{ width: 520, height: 208 }}
               >
                 <BarChart
-                  data={state.monthlyConsistency}
+                  data={monthlyConsistency}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
                 >
                   <defs>
@@ -339,7 +383,7 @@ export default function InsightsPage() {
                 initialDimension={{ width: 520, height: 208 }}
               >
                 <BarChart
-                  data={state.energyCorrelations}
+                  data={energyCorrelations}
                   margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="var(--border)" />
@@ -417,7 +461,7 @@ export default function InsightsPage() {
           </div>
 
           <ul className="space-y-3">
-            {state.improvementHistory.map((item) => (
+            {improvementHistory.map((item) => (
               <li
                 key={item.id}
                 className="rounded-2xl border border-border/75 bg-muted/35 p-3.5"

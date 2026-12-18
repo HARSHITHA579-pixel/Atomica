@@ -9,6 +9,7 @@ import {
   Download,
   Laptop,
   Lock,
+  LogOut,
   Moon,
   Plus,
   RotateCcw,
@@ -19,14 +20,32 @@ import {
   UserCircle2,
 } from "lucide-react";
 import { cn } from "cn";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAtomica } from "@/context/atomica-context";
+import { atomicaBackendClient } from "@/services/atomica-client";
 import type { ThemePreference, UserGender } from "@/types/atomica";
 
 export default function SettingsPage() {
+  return (
+    <AuthGuard>
+      <SettingsContent />
+    </AuthGuard>
+  );
+}
+
+function SettingsContent() {
   const {
     state,
     hydrated,
@@ -37,6 +56,10 @@ export default function SettingsPage() {
     updateMemory,
     updatePrivacy,
     resetDemoData,
+    signOut,
+    deleteAccount,
+    dataMode,
+    handleUnauthorizedError,
   } = useAtomica();
 
   const [fullName, setFullName] = useState(state.user.fullName);
@@ -48,6 +71,8 @@ export default function SettingsPage() {
   );
   const [newGoal, setNewGoal] = useState("");
   const [savedBanner, setSavedBanner] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -107,17 +132,23 @@ export default function SettingsPage() {
     });
   };
 
-  const handleExportJson = () => {
+  const handleExportJson = async () => {
     if (typeof window === "undefined") return;
-    const blob = new Blob([JSON.stringify(state, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `atomica-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await atomicaBackendClient.workspace.exportAll();
+      const payload = res.data ?? state;
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `atomica-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      handleUnauthorizedError(err);
+    }
   };
 
   const themeOptions: {
@@ -589,10 +620,10 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between gap-4 py-3">
             <div>
               <div className="text-sm font-medium text-foreground">
-                Local-first storage mode
+                Limit what Aura can see
               </div>
               <p className="text-xs text-muted-foreground">
-                Keep reflections and habits strictly in this browser until cloud sync is connected
+                Aura only uses your name, tone and goals.
               </p>
             </div>
             <Switch
@@ -600,7 +631,7 @@ export default function SettingsPage() {
               onCheckedChange={(checked) =>
                 updatePrivacy({ localOnlyMode: checked })
               }
-              aria-label="Toggle local-first storage mode"
+              aria-label="Limit what Aura can see"
             />
           </div>
 
@@ -673,7 +704,7 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <dt className="text-muted-foreground">Workspace mode</dt>
                 <dd className="font-semibold text-atomica-sage">
-                  Local Preview (API-ready)
+                  {dataMode === "api" ? "Connected" : "Local preview"}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
@@ -685,11 +716,71 @@ export default function SettingsPage() {
             </dl>
           </div>
 
-          <div className="mt-5 rounded-xl border border-border/70 bg-muted/35 px-3.5 py-2.5 text-xs text-muted-foreground">
-            Cloud sync &amp; multi-device encryption will connect cleanly via the service layer when backend integration is added.
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            {dataMode === "api" && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void signOut()}
+                className="rounded-full px-4"
+              >
+                <LogOut className="size-4" />
+                Sign out
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setDeleteDialogOpen(true)}
+              className="rounded-full px-4"
+            >
+              <Trash2 className="size-4" />
+              Delete account
+            </Button>
           </div>
         </section>
       </div>
+
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="rounded-3xl p-6 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-editorial text-lg">
+              Delete account permanently?
+            </DialogTitle>
+            <DialogDescription>
+              This permanently removes your profile, habits, journal reflections, energy history, and Aura conversation memory. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-2 bg-transparent border-0 p-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={deletingAccount}
+              className="rounded-full px-4"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deletingAccount}
+              onClick={async () => {
+                setDeletingAccount(true);
+                try {
+                  await deleteAccount();
+                  setDeleteDialogOpen(false);
+                } finally {
+                  setDeletingAccount(false);
+                }
+              }}
+              className="rounded-full px-4"
+            >
+              {deletingAccount ? "Deleting..." : "Confirm delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

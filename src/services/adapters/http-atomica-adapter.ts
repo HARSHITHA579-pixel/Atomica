@@ -85,6 +85,10 @@ export const httpAtomicaAdapter: AtomicaBackendClient = {
       apiRequest<{ signedOut: boolean }>("/v1/auth/signout", {
         method: "POST",
       }),
+    deleteAccount: () =>
+      apiRequest<{ deleted: boolean }>("/v1/account", {
+        method: "DELETE",
+      }),
   },
 
   profile: {
@@ -190,6 +194,8 @@ export const httpAtomicaAdapter: AtomicaBackendClient = {
       apiRequest<SendCompanionMessageResponse>("/v1/ai/companion/messages", {
         method: "POST",
         body: validateCompanionMessage(request),
+        // Replies can take up to 90s when the model is cold
+        timeoutMs: 100000,
       }),
     listMessages: () =>
       apiRequest<ChatMessage[]>("/v1/ai/companion/messages"),

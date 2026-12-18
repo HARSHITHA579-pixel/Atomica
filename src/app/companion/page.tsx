@@ -12,9 +12,12 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { AuraAvatar } from "@/components/companion/aura-avatar";
 import { UserMemoryPanel } from "@/components/companion/user-memory-panel";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -30,17 +33,32 @@ const SUGGESTED_STARTERS = [
 ];
 
 export default function CompanionPage() {
+  return (
+    <AuthGuard>
+      <CompanionContent />
+    </AuthGuard>
+  );
+}
+
+function CompanionContent() {
   const {
     state,
+    dataMode,
     sendCompanionMessage,
     clearCompanionThread,
     isCompanionTyping,
+    companionTimedOut,
+    retryLastCompanionMessage,
     draftCompanionPrompt,
     setDraftCompanionPrompt,
   } = useAtomica();
   const [input, setInput] = useState(() => draftCompanionPrompt ?? "");
   const [voiceActive, setVoiceActive] = useState(false);
   const [mobileMemoryOpen, setMobileMemoryOpen] = useState(false);
+  // TODO: Wire companion message thumbs-up/down feedback to a future POST /v1/ai/feedback endpoint
+  const [feedbackByMsgId, setFeedbackByMsgId] = useState<
+    Record<string, "up" | "down">
+  >({});
   const inputId = useId();
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const didMountScrollRef = useRef(false);
@@ -72,6 +90,18 @@ export default function CompanionPage() {
 
   const handleStarterClick = (starter: string) => {
     sendCompanionMessage(starter);
+  };
+
+  const toggleFeedback = (msgId: string, vote: "up" | "down") => {
+    // TODO: Send feedback payload { messageId: msgId, vote } to future POST /v1/ai/feedback endpoint
+    setFeedbackByMsgId((prev) => {
+      if (prev[msgId] === vote) {
+        const next = { ...prev };
+        delete next[msgId];
+        return next;
+      }
+      return { ...prev, [msgId]: vote };
+    });
   };
 
   return (
@@ -136,7 +166,7 @@ export default function CompanionPage() {
 
             <div className="flex items-center gap-2">
               <span className="hidden rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline-flex">
-                Simulated preview
+                {dataMode === "api" ? "Connected" : "Simulated preview"}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/75 px-3 py-1 text-xs font-medium text-foreground tabular-nums">
                 <Zap className="size-3.5 text-[#FF6B6B]" />
@@ -260,6 +290,38 @@ export default function CompanionPage() {
                         </span>
                         <span aria-hidden="true">•</span>
                         <span>{msg.timestamp}</span>
+                        {!isUser && (
+                          <div className="ml-1 inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => toggleFeedback(msg.id, "up")}
+                              aria-pressed={feedbackByMsgId[msg.id] === "up"}
+                              aria-label="Helpful response"
+                              className={cn(
+                                "flex size-6 items-center justify-center rounded-full transition-colors",
+                                feedbackByMsgId[msg.id] === "up"
+                                  ? "bg-atomica-sage/20 text-atomica-sage"
+                                  : "text-muted-foreground/75 hover:bg-muted hover:text-foreground"
+                              )}
+                            >
+                              <ThumbsUp className="size-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleFeedback(msg.id, "down")}
+                              aria-pressed={feedbackByMsgId[msg.id] === "down"}
+                              aria-label="Unhelpful response"
+                              className={cn(
+                                "flex size-6 items-center justify-center rounded-full transition-colors",
+                                feedbackByMsgId[msg.id] === "down"
+                                  ? "bg-primary/18 text-atomica-deep-rose"
+                                  : "text-muted-foreground/75 hover:bg-muted hover:text-foreground"
+                              )}
+                            >
+                              <ThumbsDown className="size-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       {!isUser && msg.suggestedFollowUp && (
@@ -296,6 +358,26 @@ export default function CompanionPage() {
                   </span>
                 </div>
               </motion.div>
+            )}
+            {companionTimedOut && !isCompanionTyping && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF6B6B]/30 bg-primary/10 px-4 py-3 text-xs text-foreground"
+              >
+                <span>
+                  {state.user.companionName} took a little longer than usual while warming up. Want to try sending that again?
+                </span>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={retryLastCompanionMessage}
+                  className="rounded-full bg-[#FFFFFF] px-3 text-[#30202D] hover:bg-muted"
+                >
+                  <RotateCcw className="size-3" />
+                  Try again
+                </Button>
+              </div>
             )}
           </div>
 

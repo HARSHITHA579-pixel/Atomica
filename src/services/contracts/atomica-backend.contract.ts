@@ -44,6 +44,7 @@ export interface AuthServiceContract {
   signIn(request: SignInRequest): Promise<ApiResponse<AuthSessionResponse>>;
   signUp(request: SignUpRequest): Promise<ApiResponse<AuthSessionResponse>>;
   signOut(): Promise<ApiResponse<{ signedOut: boolean }>>;
+  deleteAccount(): Promise<ApiResponse<{ deleted: boolean }>>;
 }
 
 export interface ProfileServiceContract {

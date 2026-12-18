@@ -1,16 +1,29 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Check, Compass, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Compass, RotateCw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAtomica } from "@/context/atomica-context";
 import { getActiveImprovement } from "@/lib/atomica-service";
 
 export function TodaysImprovementCard() {
-  const { state, respondToImprovement } = useAtomica();
+  const { state, respondToImprovement, generateRecommendations } = useAtomica();
+  const [generating, setGenerating] = useState(false);
   const activeItem = getActiveImprovement(state.improvements);
-  const allDismissed = state.improvements.every((i) => i.status === "dismissed");
+  const hasPending = state.improvements.some((i) => i.status === "pending");
+  const allDismissed =
+    state.improvements.length === 0 ||
+    state.improvements.every((i) => i.status === "dismissed");
+
+  const handleGenerate = async () => {
+    setGenerating(true);
+    try {
+      await generateRecommendations();
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   return (
     <motion.section
@@ -53,9 +66,22 @@ export function TodaysImprovementCard() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="rounded-[20px] border border-dashed border-border/80 bg-muted/40 p-4 text-sm text-muted-foreground"
+              className="space-y-3 rounded-[20px] border border-dashed border-border/80 bg-muted/40 p-4 text-sm text-muted-foreground"
             >
-              You&apos;ve cleared today&apos;s micro-experiments. Focus on what&apos;s already working — new gentle suggestions arrive tomorrow.
+              <p>
+                You&apos;ve cleared today&apos;s micro-experiments. Focus on what&apos;s already working — or ask {state.user.companionName} for a fresh suggestion.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={generating}
+                onClick={() => void handleGenerate()}
+                className="rounded-full bg-[#FFFFFF] text-[#30202D] hover:bg-muted"
+              >
+                <RotateCw className={generating ? "size-3.5 animate-spin" : "size-3.5"} />
+                {generating ? "Generating..." : "Refresh suggestions"}
+              </Button>
             </motion.div>
           ) : activeItem ? (
             <motion.div
@@ -92,15 +118,30 @@ export function TodaysImprovementCard() {
               </div>
 
               {activeItem.status === "accepted" ? (
-                <div
-                  role="status"
-                  className="flex items-center justify-between gap-3 rounded-full bg-secondary px-4 py-2.5 text-xs font-semibold text-secondary-foreground"
-                >
-                  <span className="flex items-center gap-2">
-                    <Sparkles className="size-4 shrink-0" />
-                    Committed for today — small steps count.
-                  </span>
-                  <Check className="size-4 shrink-0" />
+                <div className="space-y-2.5">
+                  <div
+                    role="status"
+                    className="flex items-center justify-between gap-3 rounded-full bg-secondary px-4 py-2.5 text-xs font-semibold text-secondary-foreground"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="size-4 shrink-0" />
+                      Committed for today — small steps count.
+                    </span>
+                    <Check className="size-4 shrink-0" />
+                  </div>
+                  {!hasPending && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={generating}
+                      onClick={() => void handleGenerate()}
+                      className="w-full rounded-full bg-[#FFFFFF] text-[#30202D] hover:bg-muted"
+                    >
+                      <RotateCw className={generating ? "size-3.5 animate-spin" : "size-3.5"} />
+                      {generating ? "Generating..." : "Get next 1% suggestion"}
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-2.5">
