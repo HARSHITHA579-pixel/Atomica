@@ -64,54 +64,54 @@
   --radius: 0.875rem;
 
   /* Light theme (Default) — Soft blush pink background, warm white cards, vibrant coral & soft lavender */
-  --background: #f5e4e7;
-  --foreground: #30202d;
-  --card: #fffdfc;
-  --card-elevated: #fdf5f6;
+  --background: #faf6f4;
+  --foreground: #2b2129;
+  --card: #fffefa;
+  --card-elevated: #fbf3f1;
   --card-foreground: #30202d;
   --popover: #fffdfc;
   --popover-foreground: #30202d;
 
-  --primary: #ff6b6b;
+  --primary: #dd5454;
   --primary-foreground: #ffffff;
-  --secondary: #9b9bcc;
+  --secondary: #7c7fb0;
   --secondary-foreground: #ffffff;
 
-  --muted: #f7ecee;
-  --muted-foreground: #665365;
-  --accent: #ededf8;
+  --muted: #f3ebe8;
+  --muted-foreground: #6f5f6a;
+  --accent: #ececf4;
   --accent-foreground: #30202d;
   --destructive: #d9464f;
-  --border: rgba(48, 32, 45, 0.09);
+  --border: rgba(43, 33, 41, 0.09);
   --input: rgba(48, 32, 45, 0.14);
-  --ring: #ff6b6b;
+  --ring: #dd5454;
 
-  --sidebar: #fdf7f8;
+  --sidebar: #f7f1ee;
   --sidebar-foreground: #30202d;
-  --sidebar-primary: #ff6b6b;
+  --sidebar-primary: #dd5454;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #fbe0e3;
-  --sidebar-accent-foreground: #984d60;
+  --sidebar-accent: #f0e2de;
+  --sidebar-accent-foreground: #8a4356;
   --sidebar-border: rgba(48, 32, 45, 0.07);
-  --sidebar-ring: #ff6b6b;
+  --sidebar-ring: #dd5454;
 
-  --atomica-coral: #ff6b6b;
-  --atomica-lavender: #9b9bcc;
-  --atomica-blush: #e9c7cc;
-  --atomica-rose: #c87983;
-  --atomica-deep-rose: #984d60;
-  --atomica-periwinkle: #686da0;
+  --atomica-coral: #dd5454;
+  --atomica-lavender: #7c7fb0;
+  --atomica-blush: #e3c8c4;
+  --atomica-rose: #b56a76;
+  --atomica-deep-rose: #8a4356;
+  --atomica-periwinkle: #5d628f;
   --atomica-plum: #30202d;
   --atomica-sage: #3d7d62;
 
-  --chart-1: #ff6b6b;
-  --chart-2: #9b9bcc;
-  --chart-3: #c87983;
+  --chart-1: #dd5454;
+  --chart-2: #7c7fb0;
+  --chart-3: #b56a76;
   --chart-4: #3d7d62;
   --chart-5: #984d60;
 
-  --card-shadow: 0 2px 6px rgba(48, 32, 45, 0.04), 0 14px 32px -16px rgba(200, 121, 131, 0.2);
-  --card-shadow-hover: 0 4px 12px rgba(48, 32, 45, 0.06), 0 18px 38px -16px rgba(255, 107, 107, 0.24);
+  --card-shadow: 0 1px 2px rgba(43, 33, 41, 0.03);
+  --card-shadow-hover: 0 8px 24px -16px rgba(43, 33, 41, 0.22);
 
   accent-color: var(--primary);
   scrollbar-color: rgba(152, 77, 96, 0.3) transparent;
@@ -129,7 +129,7 @@
   --popover: #221921;
   --popover-foreground: #fffdfc;
 
-  --primary: #ff6b6b;
+  --primary: #f07171;
   --primary-foreground: #ffffff;
   --secondary: #9b9bcc;
   --secondary-foreground: #ffffff;
@@ -141,7 +141,7 @@
   --destructive: #ff7a82;
   --border: rgba(233, 199, 204, 0.14);
   --input: rgba(233, 199, 204, 0.2);
-  --ring: #ff6b6b;
+  --ring: #f07171;
 
   --sidebar: #130e13;
   --sidebar-foreground: #fffdfc;
@@ -185,14 +185,14 @@
 
   body {
     @apply bg-background text-foreground;
-    background-image: linear-gradient(155deg, #fdf5f6 0%, #f4dfe3 52%, #e9c7cc 100%);
+    background-image: linear-gradient(165deg, #fcf8f5 0%, #faf3f0 55%, #f4e9e7 100%);
     background-attachment: fixed;
   }
 
   .dark body {
     background-image:
-      radial-gradient(55% 42% at 15% 0%, rgba(255, 107, 107, 0.13), transparent 70%),
-      radial-gradient(50% 40% at 88% 14%, rgba(155, 155, 204, 0.14), transparent 72%);
+      radial-gradient(55% 42% at 15% 0%, rgba(221, 84, 84, 0.08), transparent 70%),
+      radial-gradient(50% 40% at 88% 14%, rgba(124, 127, 176, 0.09), transparent 72%);
     background-attachment: fixed;
   }
 
@@ -207,7 +207,7 @@
 }
 
 .atomica-card {
-  border-radius: 24px;
+  border-radius: 20px;
   background-color: var(--card);
   border: 1px solid var(--border);
   box-shadow: var(--card-shadow);
@@ -221,17 +221,17 @@
 
 .blush-gradient-card {
   border-radius: 24px;
-  background-image: linear-gradient(135deg, #ff6b6b 0%, #c87983 48%, #9b9bcc 100%);
+  background-image: linear-gradient(135deg, #c9505a 0%, #a85a6e 52%, #6d71a3 100%);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.26);
-  box-shadow: 0 18px 40px -18px rgba(255, 107, 107, 0.42);
+  box-shadow: 0 14px 32px -20px rgba(138, 67, 86, 0.45);
 }
 
 .dark .blush-gradient-card {
-  background-image: linear-gradient(135deg, #ff6b6b 0%, #b4556d 48%, #9b9bcc 100%);
+  background-image: linear-gradient(135deg, #c9505a 0%, #9c4f63 52%, #6d71a3 100%);
   color: #ffffff;
   border: 1px solid rgba(233, 199, 204, 0.22);
-  box-shadow: 0 18px 42px -18px rgba(255, 107, 107, 0.28);
+  box-shadow: 0 14px 32px -20px rgba(0, 0, 0, 0.55);
 }
 
 .blush-pill-btn {
@@ -266,4 +266,18 @@
 
 .skip-link:focus {
   left: 1rem;
+}
+
+/* Quiet surfaces: hierarchy from space and type, not stacked boxes. */
+.surface-quiet {
+  border-top: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

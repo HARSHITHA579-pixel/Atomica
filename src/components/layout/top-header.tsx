@@ -11,17 +11,12 @@ import { Button } from "@/components/ui/button";
 import { useAtomica } from "@/context/atomica-context";
 import { formatLocalDisplayDate, getLocalGreeting } from "@/lib/date-utils";
 
-const MOTIVATIONAL_LINES = [
-  "Small deliberate choices today compound quietly into who you become.",
-  "Protect your morning calm—consistency beats intensity every single week.",
-  "Notice your energy before pushing harder; sustainable rhythm wins.",
-];
-
 interface TopHeaderProps {
   onOpenMobileNav: () => void;
   mobileNavOpen: boolean;
   pageTitle?: string;
   pageSubtitle?: string;
+  compact?: boolean;
 }
 
 export function TopHeader({
@@ -29,17 +24,16 @@ export function TopHeader({
   mobileNavOpen,
   pageTitle,
   pageSubtitle,
+  compact = false,
 }: TopHeaderProps) {
   const { state, markNotificationsRead } = useAtomica();
   const [notifOpen, setNotifOpen] = useState(false);
   const [dateInfo, setDateInfo] = useState<{
     greeting: string;
     formattedDate: string;
-    lineIdx: number;
   }>({
     greeting: "Good afternoon",
     formattedDate: "Thursday, December 10",
-    lineIdx: 0,
   });
 
   const panelRef = useRef<HTMLDivElement>(null);
@@ -48,8 +42,7 @@ export function TopHeader({
     const now = new Date();
     const greeting = getLocalGreeting(now);
     const formattedDate = formatLocalDisplayDate(now);
-    const lineIdx = now.getDate() % MOTIVATIONAL_LINES.length;
-    setDateInfo({ greeting, formattedDate, lineIdx });
+    setDateInfo({ greeting, formattedDate });
   }, []);
 
   useEffect(() => {
@@ -76,7 +69,7 @@ export function TopHeader({
   );
 
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4 pb-6">
+    <header className={compact ? "flex items-center justify-between gap-3 border-b border-border/60 px-4 py-2.5 sm:px-6 lg:hidden" : "flex flex-wrap items-start justify-between gap-4 pb-7"}>
       <div className="flex items-start gap-3">
         <button
           type="button"
@@ -84,22 +77,31 @@ export function TopHeader({
           aria-label="Open navigation menu"
           aria-expanded={mobileNavOpen}
           aria-controls="mobile-navigation-drawer"
-          className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-secondary lg:hidden"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted lg:hidden"
         >
           <Menu className="size-5" />
         </button>
 
-        <div className="space-y-1">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {dateInfo.formattedDate}
-          </p>
-          <h1 className="font-editorial text-2xl font-semibold tracking-tight text-foreground sm:text-[1.85rem]">
-            {pageTitle ?? `${dateInfo.greeting}, ${state.user.firstName}`}
-          </h1>
-          <p className="max-w-xl text-sm text-muted-foreground">
-            {pageSubtitle ?? MOTIVATIONAL_LINES[dateInfo.lineIdx]}
-          </p>
-        </div>
+        {!compact && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {dateInfo.formattedDate}
+            </p>
+            <h1 className="font-editorial text-2xl font-medium tracking-tight text-foreground sm:text-[1.85rem]">
+              {pageTitle ?? `${dateInfo.greeting}, ${state.user.firstName}`}
+            </h1>
+            {pageSubtitle && (
+              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+                {pageSubtitle}
+              </p>
+            )}
+          </div>
+        )}
+        {compact && (
+          <span className="text-sm font-semibold text-foreground lg:hidden">
+            {pageTitle}
+          </span>
+        )}
       </div>
 
       {/* Actions: Theme Toggle + Notification Popover + Avatar */}
@@ -111,7 +113,7 @@ export function TopHeader({
             onClick={() => setNotifOpen((v) => !v)}
             aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
             aria-expanded={notifOpen}
-            className="relative flex size-10 items-center justify-center rounded-xl border border-border bg-card text-foreground/85 shadow-xs transition-colors hover:bg-secondary hover:text-foreground"
+            className="relative flex size-10 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted hover:text-foreground"
           >
             <Bell className="size-[18px]" />
             {unreadCount > 0 && (
@@ -184,10 +186,10 @@ export function TopHeader({
         <Link
           href="/settings"
           aria-label={`Profile settings for ${state.user.fullName}`}
-          className="flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pr-3 pl-1 shadow-xs transition-colors hover:bg-muted/75"
+          className="flex items-center gap-2.5 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-muted/75"
         >
           <Avatar className="size-8 ring-1 ring-primary/35">
-            <AvatarFallback className="bg-gradient-to-br from-[#FF6B6B] to-[#9B9BCC] text-xs font-semibold text-white">
+            <AvatarFallback className="bg-gradient-to-br from-atomica-rose to-atomica-lavender text-xs font-semibold text-white">
               {state.user.initials}
             </AvatarFallback>
           </Avatar>

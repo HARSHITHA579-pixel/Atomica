@@ -14,11 +14,7 @@ const PAGE_META: Record<string, { title?: string; subtitle?: string }> = {
     title: "My Journal",
     subtitle: "Capture quiet moments, patterns, and honest reflections.",
   },
-  "/companion": {
-    title: "AI Companion",
-    subtitle:
-      "Talk things through with Aura — reflective, calm, and grounded in your rhythm.",
-  },
+  "/companion": { title: "AI Companion" },
   "/habits": {
     title: "Atomic Habits",
     subtitle:
@@ -75,6 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const meta = PAGE_META[pathname] ?? {};
+  const isCompanion = pathname === "/companion";
 
   return (
     <MotionConfig reducedMotion="user">
@@ -133,20 +130,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Content Area */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div
+            className={
+              isCompanion
+                ? "flex h-dvh w-full flex-col"
+                : "mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9"
+            }
+          >
             <TopHeader
               onOpenMobileNav={() => setMobileOpen(true)}
               mobileNavOpen={mobileOpen}
               pageTitle={meta.title}
               pageSubtitle={meta.subtitle}
+              compact={isCompanion}
             />
-            <main id="main-content" tabIndex={-1} className="outline-none">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className={isCompanion ? "min-h-0 flex-1 outline-none" : "outline-none"}
+            >
               <ApiErrorBanner />
               <motion.div
                 key={pathname}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, ease: "easeOut" }}
+                className={isCompanion ? "h-full" : undefined}
               >
                 {children}
               </motion.div>

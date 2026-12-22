@@ -56,7 +56,7 @@ export function Sidebar({
     <div
       className={cn(
         "flex h-full flex-col justify-between bg-sidebar text-sidebar-foreground select-none",
-        effectiveCollapsed ? "w-[78px] px-2.5 py-5" : "w-[256px] px-4 py-5"
+        effectiveCollapsed ? "w-[72px] px-2.5 py-5" : "w-[240px] px-3.5 py-5"
       )}
     >
       {/* Top Brand + Collapse */}
@@ -150,7 +150,7 @@ export function Sidebar({
                 aria-current={isActive ? "page" : undefined}
                 onClick={isMobile ? onCloseMobile : undefined}
                 className={cn(
-                  "group relative flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                   effectiveCollapsed && "justify-center px-0",
                   isActive
                     ? "text-foreground"
@@ -167,7 +167,7 @@ export function Sidebar({
                       stiffness: 380,
                       damping: 32,
                     }}
-                    className="absolute inset-0 rounded-full bg-sidebar-accent ring-1 ring-primary/30"
+                    className="absolute inset-0 rounded-xl bg-sidebar-accent"
                     aria-hidden="true"
                   />
                 )}
@@ -181,11 +181,6 @@ export function Sidebar({
                 />
                 {!effectiveCollapsed && (
                   <span className="relative z-10 truncate">{item.label}</span>
-                )}
-                {!effectiveCollapsed && item.href === "/companion" && (
-                  <span className="relative z-10 ml-auto inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">
-                    Aura
-                  </span>
                 )}
               </Link>
             );

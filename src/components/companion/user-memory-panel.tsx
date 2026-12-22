@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { motion } from "framer-motion";
 import { HeartHandshake, Repeat, Target } from "lucide-react";
 import { useAtomica } from "@/context/atomica-context";
 
-interface RememberBoxItem {
+interface RememberItem {
   id: string;
   category: "Goal" | "Preference" | "Pattern";
   text: string;
@@ -16,8 +15,8 @@ export function UserMemoryPanel() {
   const { state } = useAtomica();
   const { memory, user } = state;
 
-  const rememberItems = useMemo<RememberBoxItem[]>(() => {
-    const items: RememberBoxItem[] = [
+  const rememberItems = useMemo<RememberItem[]>(
+    () => [
       ...memory.goals.slice(0, 2).map((text, i) => ({
         id: `goal-${i}-${text}`,
         category: "Goal" as const,
@@ -36,51 +35,40 @@ export function UserMemoryPanel() {
         text,
         icon: Repeat,
       })),
-    ];
-    return items;
-  }, [memory.goals, memory.preferences, memory.recurringPatterns]);
+    ],
+    [memory.goals, memory.preferences, memory.recurringPatterns]
+  );
+
+  if (rememberItems.length === 0) {
+    return (
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Nothing saved yet. As you talk, {user.companionName} will keep your
+        goals, preferences and recurring patterns here.
+      </p>
+    );
+  }
 
   return (
-    <aside
-      aria-label="What Aura remembers"
-      className="space-y-3.5 py-1"
-    >
-      {rememberItems.map((item, idx) => {
+    <ul className="divide-y divide-border/70">
+      {rememberItems.map((item) => {
         const Icon = item.icon;
         return (
-          <motion.div
-            key={item.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: [0, -4, 0] }}
-            transition={{
-              opacity: { duration: 0.3, delay: idx * 0.06 },
-              y: {
-                duration: 4.2 + (idx % 3) * 0.6,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: idx * 0.45,
-              },
-            }}
-            className="blush-gradient-card relative overflow-hidden p-4 shadow-md"
-          >
-            <div className="relative z-10 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <Icon className="size-3.5" />
-                  {user.companionName} remembers
-                </span>
-                <span className="rounded-full bg-white/22 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
-                  {item.category}
-                </span>
-              </div>
-
-              <p className="text-sm leading-snug font-semibold text-white">
+          <li key={item.id} className="flex gap-3 py-3.5 first:pt-0 last:pb-0">
+            <Icon
+              className="mt-0.5 size-4 shrink-0 text-atomica-deep-rose"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                {item.category}
+              </p>
+              <p className="mt-0.5 text-sm leading-snug font-medium text-foreground">
                 {item.text}
               </p>
             </div>
-          </motion.div>
+          </li>
         );
       })}
-    </aside>
+    </ul>
   );
 }

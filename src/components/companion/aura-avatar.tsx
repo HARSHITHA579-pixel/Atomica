@@ -12,16 +12,16 @@ export function AuraAvatar({
 }) {
   const dim =
     size === "sm"
-      ? "size-8 rounded-xl"
+      ? "size-8 rounded-full"
       : size === "lg"
-        ? "size-12 rounded-2xl"
-        : "size-10 rounded-2xl";
+        ? "size-12 rounded-full"
+        : "size-10 rounded-full";
 
   return (
     <div
       aria-hidden="true"
       className={cn(
-        "relative flex shrink-0 items-center justify-center bg-gradient-to-br from-[#FF6B6B] via-[#C87983] to-[#9B9BCC] text-white shadow-xs ring-1 ring-white/25",
+        "relative flex shrink-0 items-center justify-center bg-gradient-to-br from-atomica-rose via-atomica-deep-rose to-atomica-lavender text-white ring-1 ring-white/25",
         dim,
         className
       )}
