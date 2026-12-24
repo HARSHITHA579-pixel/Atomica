@@ -139,10 +139,11 @@ Normalized error codes (`ApiErrorCode`): `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATIO
 
 1. Copy `.env.example` to `.env.local`.
 2. Keep `NEXT_PUBLIC_ATOMICA_DATA_MODE=mock` during frontend-only development (`mockAtomicaAdapter`).
-3. When the backend API is deployed and CORS / cookie auth is configured, set:
+3. For the recommended same-origin Next.js proxy, set:
    ```bash
    NEXT_PUBLIC_ATOMICA_DATA_MODE=api
-   NEXT_PUBLIC_ATOMICA_API_BASE_URL=https://api.your-domain.com
+   NEXT_PUBLIC_ATOMICA_API_BASE_URL=
+   BACKEND_URL=https://api.your-domain.com
    ```
 4. No UI components or context hooks need refactoring — `AtomicaProvider` routes all operations through `atomicaBackendClient` (`AtomicaBackendClient`), validating inputs via `src/lib/validation/schemas.ts`, tracking `isSyncing`, normalizing `AtomicaApiError`, and rolling back optimistic updates on failure.
 

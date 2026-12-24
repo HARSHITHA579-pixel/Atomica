@@ -47,6 +47,24 @@ class Settings(BaseSettings):
                 raise RuntimeError("SECRET_KEY must be a strong random value in production.")
             if not self.cookie_secure:
                 raise RuntimeError("COOKIE_SECURE must be true in production (HTTPS only).")
+            if self.cookie_samesite.lower() not in {"lax", "strict", "none"}:
+                raise RuntimeError("COOKIE_SAMESITE must be lax, strict, or none.")
+            if self.cookie_samesite.lower() == "none" and not self.cookie_secure:
+                raise RuntimeError("COOKIE_SAMESITE=none requires COOKIE_SECURE=true.")
+            if not self.allowed_origins or any("*" in origin for origin in self.origins):
+                raise RuntimeError("ALLOWED_ORIGINS must explicitly list production frontend origins.")
+            if any(not origin.startswith("https://") for origin in self.origins):
+                raise RuntimeError("Production ALLOWED_ORIGINS must use HTTPS.")
+            if not self.trust_proxy:
+                raise RuntimeError("TRUST_PROXY must be true when FastAPI is behind Caddy.")
+            if not self.database_url.lower().startswith(
+                ("postgres://", "postgresql://", "postgresql+psycopg://")
+            ):
+                raise RuntimeError("Production DATABASE_URL must use PostgreSQL.")
+            if self.llm_provider not in {"mock", "openai"}:
+                raise RuntimeError("LLM_PROVIDER must be mock or openai.")
+            if self.llm_provider == "openai" and (not self.llm_base_url or not self.llm_model):
+                raise RuntimeError("LLM_BASE_URL and LLM_MODEL are required when LLM_PROVIDER=openai.")
 
 
 @lru_cache

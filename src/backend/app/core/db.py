@@ -40,6 +40,9 @@ def get_db() -> Iterator[Session]:
 
 
 def init_db() -> None:
+    if _settings.is_production:
+        return
+
     from app import models  # noqa: F401  (register tables)
 
     Base.metadata.create_all(engine)

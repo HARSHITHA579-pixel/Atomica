@@ -9,9 +9,7 @@ const rawTimeout = Number(process.env.NEXT_PUBLIC_ATOMICA_API_TIMEOUT_MS ?? "120
  * Never store cloud credentials, secret keys, or service-account tokens here.
  */
 export const atomicaEnv = {
-  dataMode: (rawMode === "api" && rawBaseUrl.trim().length > 0
-    ? "api"
-    : "mock") as AtomicaDataMode,
+  dataMode: (rawMode === "api" ? "api" : "mock") as AtomicaDataMode,
   apiBaseUrl: rawBaseUrl.replace(/\/+$/, ""),
   apiTimeoutMs: Number.isFinite(rawTimeout) && rawTimeout >= 1000 ? rawTimeout : 12000,
 } as const;

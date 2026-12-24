@@ -48,7 +48,8 @@ start the FastAPI server there (packages could not be installed), so the smoke t
 
 ## 5. Honest limitations (planned next)
 
-* Tables are created with `create_all`; add **Alembic migrations** before the AWS deploy.
+* The initial Alembic migration creates the existing schema. `scripts/migrate.py` safely stamps an
+  existing `create_all` database, then upgrades future revisions.
 * `5x / week` and `3x / week` habits are streak-counted like Daily; `Weekdays` skips weekends.
 * The Energy page's four sliders and the sleep value are user input or defaults — there is no sleep tracker yet.
 * `energyCorrelations` is empty and `patterns` is simple (strongest day / most & least consistent habit) until there is more data.

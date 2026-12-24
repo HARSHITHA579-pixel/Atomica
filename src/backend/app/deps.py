@@ -47,8 +47,6 @@ def workspace(request: Request, db: Session, user: User, date_key: str | None = 
 
 
 def client_ip(request: Request) -> str:
-    if get_settings().trust_proxy:
-        xff = request.headers.get("x-forwarded-for", "")
-        if xff:
-            return xff.split(",")[-1].strip()
+    # Uvicorn only accepts forwarded headers from --forwarded-allow-ips.
+    # request.client has already been replaced with the trusted forwarded client IP.
     return request.client.host if request.client else "unknown"

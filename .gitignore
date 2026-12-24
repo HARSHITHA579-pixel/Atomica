@@ -42,7 +42,8 @@ next-env.d.ts
 
 # Environment examples (allow committing templates)
 !.env.example
-!deploy/.env.prod.example
+!src/backend/.env.example
+!src/backend/deploy/.env.prod.example
 
 # Database files
 *.db

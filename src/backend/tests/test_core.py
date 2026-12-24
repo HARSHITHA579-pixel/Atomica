@@ -1,10 +1,13 @@
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
+from starlette.requests import Request
 
 from app.core.ratelimit import RateLimiter
 from app.core.security import (create_session_token, decode_session_token, hash_password, is_valid_email,
                                verify_password)
+from app.deps import client_ip
 from app.services import habits as hb
 from app.services import timeutil as tu
 
@@ -39,6 +42,22 @@ def test_rate_limiter():
     assert rl.allow("ip", now=3) is False
     assert rl.allow("other", now=3) is True
     assert rl.allow("ip", now=61) is True  # window slid
+
+
+def test_client_ip_uses_uvicorn_processed_client(monkeypatch):
+    monkeypatch.setattr(
+        "app.deps.get_settings",
+        lambda: SimpleNamespace(trust_proxy=True),
+    )
+    request = Request(
+        {
+            "type": "http",
+            "client": ("203.0.113.9", 1234),
+            "headers": [(b"x-forwarded-for", b"198.51.100.1")],
+        }
+    )
+
+    assert client_ip(request) == "203.0.113.9"
 
 
 # ---------------- time ----------------

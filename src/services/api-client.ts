@@ -105,16 +105,6 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<ApiResponse<T>> {
-  if (!atomicaEnv.apiBaseUrl) {
-    throw new AtomicaApiError(
-      "NEXT_PUBLIC_ATOMICA_API_BASE_URL is not configured.",
-      {
-        code: "NETWORK_ERROR",
-        retryable: false,
-      }
-    );
-  }
-
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
