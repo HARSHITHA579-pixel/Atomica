@@ -24,10 +24,11 @@ export function JournalCalendar({
   onSelectDate,
   onChangeMonth,
 }: JournalCalendarProps) {
-  const [todayKey, setTodayKey] = useState(() => getLocalDateKey());
+  const [todayKey, setTodayKey] = useState("");
 
   useEffect(() => {
-    setTodayKey(getLocalDateKey());
+    const frame = requestAnimationFrame(() => setTodayKey(getLocalDateKey()));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const { monthLabel, cells } = useMemo(() => {

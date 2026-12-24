@@ -61,12 +61,8 @@ function JournalContent() {
   const [moodFilter, setMoodFilter] = useState<"All" | MoodTag>("All");
   const [tagFilter, setTagFilter] = useState<string>("All");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [calYear, setCalYear] = useState<number>(() =>
-    Number(getLocalDateKey().split("-")[0])
-  );
-  const [calMonth, setCalMonth] = useState<number>(
-    () => Number(getLocalDateKey().split("-")[1]) - 1
-  );
+  const [calYear, setCalYear] = useState(1970);
+  const [calMonth, setCalMonth] = useState(0);
 
   const [entries, setEntries] = useState<JournalEntry[]>(state.journalEntries);
   const [totalCount, setTotalCount] = useState<number>(state.journalEntries.length);
@@ -82,6 +78,15 @@ function JournalContent() {
 
   const searchId = useId();
   const entryId = useId();
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const currentDateKey = getLocalDateKey();
+      setCalYear(Number(currentDateKey.split("-")[0]));
+      setCalMonth(Number(currentDateKey.split("-")[1]) - 1);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 250);
