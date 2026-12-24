@@ -36,7 +36,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-    networks: [backend]
+    networks: [backend, egress]
 
   caddy:
     image: caddy:2
@@ -66,4 +66,7 @@ networks:
     ipam:
       config:
         - subnet: 172.28.0.0/24
+  egress:
+    driver: bridge
+    internal: false
   public:
