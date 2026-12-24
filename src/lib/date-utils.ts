@@ -9,11 +9,15 @@ export function getUserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-export function getLocalDateKey(date: Date = new Date()): string {
+export function getLocalDateKey(date: Date): string {
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   const dd = String(date.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getCurrentLocalDateKey(): string {
+  return getLocalDateKey(new Date());
 }
 
 export function formatLocalDisplayDate(date: Date = new Date()): string {

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
-import { getLocalDateKey } from "@/lib/date-utils";
+import { getCurrentLocalDateKey } from "@/lib/date-utils";
 
 interface JournalCalendarProps {
   year: number;
@@ -27,7 +27,9 @@ export function JournalCalendar({
   const [todayKey, setTodayKey] = useState("");
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setTodayKey(getLocalDateKey()));
+    const frame = requestAnimationFrame(() =>
+      setTodayKey(getCurrentLocalDateKey())
+    );
     return () => cancelAnimationFrame(frame);
   }, []);
 

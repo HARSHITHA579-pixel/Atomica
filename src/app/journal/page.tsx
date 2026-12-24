@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAtomica } from "@/context/atomica-context";
-import { getLocalDateKey } from "@/lib/date-utils";
+import { getCurrentLocalDateKey } from "@/lib/date-utils";
 import { normalizeUnknownError } from "@/services/api-client";
 import { atomicaBackendClient } from "@/services/atomica-client";
 import type { JournalEntry, MoodTag } from "@/types/atomica";
@@ -81,7 +81,7 @@ function JournalContent() {
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const currentDateKey = getLocalDateKey();
+      const currentDateKey = getCurrentLocalDateKey();
       setCalYear(Number(currentDateKey.split("-")[0]));
       setCalMonth(Number(currentDateKey.split("-")[1]) - 1);
     });

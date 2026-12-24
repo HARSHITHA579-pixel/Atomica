@@ -1,5 +1,8 @@
 import { INITIAL_ATOMICA_STATE } from "@/data/mock-data";
-import { getLocalDateKey, getUserTimeZone } from "@/lib/date-utils";
+import {
+  getCurrentLocalDateKey,
+  getUserTimeZone,
+} from "@/lib/date-utils";
 import {
   validateCompanionMessage,
   validateContributorScore,
@@ -154,7 +157,7 @@ export function createJournalEntryRecord(
 ): JournalEntry {
   return {
     id: `jrn_${Date.now()}`,
-    dateKey: request.dateKey || getLocalDateKey(),
+    dateKey: request.dateKey || getCurrentLocalDateKey(),
     createdAt: new Date().toISOString(),
     displayTime: "Just now",
     content: request.content.trim(),

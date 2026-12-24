@@ -12,7 +12,10 @@ import React, {
 import { usePathname, useRouter } from "next/navigation";
 import { INITIAL_ATOMICA_STATE } from "@/data/mock-data";
 import { EMPTY_ATOMICA_STATE } from "@/lib/empty-state";
-import { getLocalDateKey, getUserTimeZone } from "@/lib/date-utils";
+import {
+  getCurrentLocalDateKey,
+  getUserTimeZone,
+} from "@/lib/date-utils";
 import { AtomicaApiError, normalizeUnknownError } from "@/services/api-client";
 import { atomicaBackendClient } from "@/services/atomica-client";
 import {
@@ -204,7 +207,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   const runBootstrap = useCallback(async () => {
     const res = await atomicaBackendClient.workspace.bootstrap({
       timezone: getUserTimeZone(),
-      dateKey: getLocalDateKey(),
+      dateKey: getCurrentLocalDateKey(),
     });
     if (res.ok && res.data) {
       setState(res.data);
@@ -238,7 +241,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
         try {
           const res = await atomicaBackendClient.workspace.bootstrap({
             timezone: getUserTimeZone(),
-            dateKey: getLocalDateKey(),
+            dateKey: getCurrentLocalDateKey(),
           });
           if (isMounted() && res.ok && res.data) {
             setState(res.data);
@@ -555,7 +558,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
           {
             completed: nextCompleted,
             completedMinutes: nextMinutes,
-            dateKey: getLocalDateKey(),
+            dateKey: getCurrentLocalDateKey(),
             timezone: getUserTimeZone(),
           }
         );
@@ -563,7 +566,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
           const payload = res.data;
           // Refresh full energy contributors, hourly curve and phases from GET /v1/energy
           const energyRes = await atomicaBackendClient.energy.getSnapshot({
-            dateKey: getLocalDateKey(),
+            dateKey: getCurrentLocalDateKey(),
             timezone: getUserTimeZone(),
           });
           setState((prev) => ({
@@ -672,7 +675,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
     ) => {
       if (!content.trim()) return;
       const snapshot = stateRef.current;
-      const dateKey = getLocalDateKey();
+      const dateKey = getCurrentLocalDateKey();
       const timezone = getUserTimeZone();
       const request = {
         content: content.trim(),
@@ -742,7 +745,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       await runSyncedMutation(async () => {
         await atomicaBackendClient.journal.deleteEntry(entryId);
         const sumRes = await atomicaBackendClient.ai.generateDailySummary({
-          dateKey: getLocalDateKey(),
+          dateKey: getCurrentLocalDateKey(),
           timezone: getUserTimeZone(),
         });
         if (sumRes.data) {
@@ -825,7 +828,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
           const res = await atomicaBackendClient.ai.sendMessage({
             text: trimmed,
             timezone: getUserTimeZone(),
-            dateKey: getLocalDateKey(),
+            dateKey: getCurrentLocalDateKey(),
           });
           if (res.data) {
             const payload = res.data;
@@ -937,7 +940,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
         const res = await atomicaBackendClient.energy.updateContributor({
           contributorId: id,
           score,
-          dateKey: getLocalDateKey(),
+          dateKey: getCurrentLocalDateKey(),
           timezone: getUserTimeZone(),
         });
         if (atomicaBackendClient.mode === "api" && res.data) {

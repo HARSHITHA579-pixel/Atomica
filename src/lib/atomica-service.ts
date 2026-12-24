@@ -1,5 +1,5 @@
 import { INITIAL_ATOMICA_STATE } from "@/data/mock-data";
-import { getLocalDateKey } from "@/lib/date-utils";
+import { getCurrentLocalDateKey } from "@/lib/date-utils";
 import {
   applyProfilePatch,
   buildSimulatedPreviewReply,
@@ -110,7 +110,7 @@ export function buildJournalEntry(
       mood,
       tags,
       voiceCaptured,
-      dateKey: getLocalDateKey(),
+      dateKey: getCurrentLocalDateKey(),
       timezone: "UTC",
     },
     energyAtTime
