@@ -9,6 +9,7 @@ import {
   BookOpen,
   CheckCircle2,
   LayoutDashboard,
+  ListTodo,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -31,6 +32,7 @@ export const NAV_ITEMS = [
   { href: "/companion", label: "AI Companion", icon: Sparkles },
   { href: "/habits", label: "Habits", icon: CheckCircle2 },
   { href: "/energy", label: "Energy", icon: Activity },
+  { href: "/productivity", label: "Routine & To-Dos", icon: ListTodo },
   { href: "/insights", label: "Insights", icon: TrendingUp },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;

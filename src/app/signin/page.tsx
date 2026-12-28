@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { useAtomica } from "@/context/atomica-context";
 import { normalizeUnknownError } from "@/services/api-client";
 import { atomicaBackendClient } from "@/services/atomica-client";
+import { enhancementsApi } from "@/lib/enhancements-api";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function SignInPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
 
   const emailId = useId();
   const passwordId = useId();
@@ -159,6 +161,18 @@ export default function SignInPage() {
               {!submitting && <ArrowRight className="size-4" />}
             </Button>
           </form>
+          {notice && <p role="status" className="mt-4 text-center text-xs text-muted-foreground">{notice}</p>}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+            <Link href="/forgot-password" className="font-semibold text-atomica-deep-rose hover:underline">Forgot password?</Link>
+            <button type="button" className="font-semibold text-atomica-deep-rose hover:underline"
+              onClick={async () => {
+                if (!email.trim()) { setNotice("Enter your email above first, then resend verification."); return; }
+                try { const r = await enhancementsApi.resendVerification(email.trim()); setNotice(r.data?.message ?? "Verification email sent."); }
+                catch (err) { setNotice(normalizeUnknownError(err).message); }
+              }}>
+              Resend verification email
+            </button>
+          </div>
 
           <p className="mt-5 text-center text-xs text-muted-foreground">
             New to Atomica?{" "}

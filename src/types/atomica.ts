@@ -7,6 +7,7 @@ export type TimeOfDayBucket = "morning" | "afternoon" | "evening" | "anytime";
 export type MoodTag = "Calm" | "Focused" | "Energized" | "Stretched" | "Grateful" | "Restless";
 
 export type HabitKind = "positive" | "reduce";
+export type HabitClassification = "positive" | "negative" | "neutral";
 export type HabitFrequency = "Daily" | "Weekdays" | "5x / week" | "3x / week";
 
 export interface UserMemoryProfile {
@@ -41,6 +42,7 @@ export interface UserProfile {
   quietHoursEnabled: boolean;
   weeklyDigestEnabled: boolean;
   habitNudgesEnabled: boolean;
+  emailVerified?: boolean;
 }
 
 export interface EnergyContributor {
@@ -95,6 +97,9 @@ export interface EnergySnapshot {
   phases: EnergyPhaseBreakdown[];
   factors: EnergyFactorItem[];
   historicalTrend: EnergyHistoryPoint[];
+  savedInputs?: { sleep: number; work: number; exercise: number; rest: number } | null;
+  hasSavedInputs?: boolean;
+  isIllustrativeEstimate?: boolean;
 }
 
 export interface Habit {
@@ -103,6 +108,7 @@ export interface Habit {
   cue: string; // Atomic Habits cue or friction note
   identityTag: string;
   kind: HabitKind;
+  classification?: HabitClassification;
   category: "vitality" | "focus" | "mindfulness" | "recovery";
   timeOfDay: TimeOfDayBucket;
   frequency: HabitFrequency;

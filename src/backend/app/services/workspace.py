@@ -67,7 +67,7 @@ class Workspace:
         return [self.habit_payload(h) for h in self.habits]
 
     def habit_energy_view(self) -> list[dict]:
-        return [{"category": h.category, "completed": h.id in self.today_log} for h in self.habits]
+        return [{"category": h.category, "completed": h.id in self.today_log} for h in self.habits if getattr(h, "classification", "positive") != "neutral"]
 
     def habit_history_payload(self, limit: int = 12) -> list[dict]:
         rows = sorted((lg for lg in self.logs if lg.habit_id in self.habit_titles),
@@ -81,23 +81,25 @@ class Workspace:
     def energy_history(self, days: int) -> list[dict]:
         out = []
         for d in tu.last_n_dates(self.today, days):
-            if d < self.created_date and d != self.today:
+            # Only real saved daily energy inputs appear in history - never fabricated days.
+            if tu.to_key(d) not in self.overrides_by_date:
                 continue
-            s = stats.day_stats([{"id": h.id, "category": h.category} for h in self.habits],
-                                self.logs_by_date, self.overrides_by_date, d)
+            s = stats.day_stats(self._habit_dicts(), self.logs_by_date, self.overrides_by_date, d)
             out.append({"date": d, "score": s["score"], "sleep": s["scores"]["sleep"], "rest": s["scores"]["rest"]})
         return out
 
     def energy_snapshot(self, trend_days: int = 7) -> dict:
-        return en.build_snapshot(self.habit_energy_view(), self.overrides_by_date.get(self.today_key),
-                                 self.energy_history(trend_days))
+        saved = self.overrides_by_date.get(self.today_key)
+        saved_inputs = ({k: int(saved[k]) for k in en.CONTRIBUTOR_ORDER if k in saved}
+                        if saved and all(k in saved for k in en.CONTRIBUTOR_ORDER) else None)
+        return en.build_snapshot(self.habit_energy_view(), saved, self.energy_history(trend_days), saved_inputs)
 
     def today_energy(self) -> tuple[int, str]:
         return en.daily_energy(self.habit_energy_view(), self.overrides_by_date.get(self.today_key))
 
     # ---- weekly / insights ----
     def _habit_dicts(self) -> list[dict]:
-        return [{"id": h.id, "category": h.category} for h in self.habits]
+        return [{"id": h.id, "category": h.category, "classification": getattr(h, "classification", "positive")} for h in self.habits]
 
     def day(self, d: date) -> dict:
         return stats.day_stats(self._habit_dicts(), self.logs_by_date, self.overrides_by_date, d)
@@ -197,8 +199,9 @@ class Workspace:
                 "unreadCount": sum(1 for n in rows if not n.read)}
 
     def insight_payload(self) -> dict:
-        total = len(self.habits)
-        done = len(self.today_log)
+        active = [h for h in self.habits if getattr(h, 'classification', 'positive') != 'neutral']
+        total = len(active)
+        done = sum(1 for h in active if h.id in self.today_log)
         score, status = self.today_energy()
         if not self.logs:
             return {"id": f"ins_{self.today_key}", "headline": "Welcome — let's start with one tiny habit.",
@@ -268,7 +271,7 @@ def seed_user(db: Session, user: m.User, today_key: str) -> None:
 
 
 def purge_user_data(db: Session, user_id: str, keep_user: bool = True) -> None:
-    for model in (m.HabitLog, m.Habit, m.JournalEntry, m.ChatMessage, m.Improvement, m.Notification, m.EnergyOverride):
+    for model in (m.RoutineCompletion, m.RoutineItem, m.TodoItem, m.HabitReward, m.DailyGlance, m.AuthToken, m.HabitLog, m.Habit, m.JournalEntry, m.ChatMessage, m.Improvement, m.Notification, m.EnergyOverride):
         db.execute(delete(model).where(model.user_id == user_id))
     if not keep_user:
         db.execute(delete(m.User).where(m.User.id == user_id))

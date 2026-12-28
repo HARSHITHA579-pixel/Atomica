@@ -17,6 +17,7 @@ import {
   getUserTimeZone,
 } from "@/lib/date-utils";
 import { AtomicaApiError, normalizeUnknownError } from "@/services/api-client";
+import { enhancementsApi } from "@/lib/enhancements-api";
 import { atomicaBackendClient } from "@/services/atomica-client";
 import {
   applyProfilePatch,
@@ -66,13 +67,15 @@ interface AtomicaContextValue {
       | "cue"
       | "identityTag"
       | "kind"
+      | "classification"
       | "category"
       | "timeOfDay"
       | "frequency"
       | "targetLabel"
       | "targetMinutes"
-    >
-  ) => void;
+    > & { rewardText?: string }
+  ) => Promise<Habit | null>;
+  saveEnergyInputs: () => Promise<boolean>;
   updateHabitSettings: (
     habitId: string,
     patch: Partial<
@@ -110,7 +113,7 @@ interface AtomicaContextValue {
 
 const AtomicaContext = createContext<AtomicaContextValue | null>(null);
 
-const PUBLIC_AUTH_ROUTES = new Set(["/signin", "/signup"]);
+const PUBLIC_AUTH_ROUTES = new Set(["/signin", "/signup", "/verify-email", "/forgot-password", "/reset-password"]);
 
 function resolveTheme(pref: ThemePreference): ResolvedTheme {
   if (pref === "light" || pref === "dark") return pref;
@@ -168,6 +171,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRetryRef = useRef<(() => Promise<void>) | null>(null);
   const lastCompanionTextRef = useRef<string | null>(null);
+  const pendingHabitCreatesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     stateRef.current = state;
@@ -302,14 +306,16 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     const loadedTheme = atomicaBackendClient.profile.getThemePreference();
     const resolved = resolveTheme(loadedTheme);
-    setThemePreferenceState(loadedTheme);
-    setResolvedTheme(resolved);
     applyThemeToDocument(resolved);
-
-    void runSessionCheckAndBootstrap(() => active);
+    const frame = requestAnimationFrame(() => {
+      setThemePreferenceState(loadedTheme);
+      setResolvedTheme(resolved);
+      void runSessionCheckAndBootstrap(() => active);
+    });
 
     return () => {
       active = false;
+      cancelAnimationFrame(frame);
     };
     // Run once on initial mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -552,6 +558,10 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
+      if (pendingHabitCreatesRef.current.has(habitId)) {
+        // Newly added habit: optimistic tick stays; addHabit persists it with the real backend id.
+        return;
+      }
       void runSyncedMutation(async () => {
         const res = await atomicaBackendClient.habits.toggleCompletion(
           habitId,
@@ -597,39 +607,66 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addHabit = useCallback(
-    (
+    async (
       habitInput: Pick<
         Habit,
         | "title"
         | "cue"
         | "identityTag"
         | "kind"
+        | "classification"
         | "category"
         | "timeOfDay"
         | "frequency"
         | "targetLabel"
         | "targetMinutes"
-      >
-    ) => {
+      > & { rewardText?: string }
+    ): Promise<Habit | null> => {
       const snapshot = stateRef.current;
       const optimistic = createHabitRecord(habitInput);
+      pendingHabitCreatesRef.current.add(optimistic.id);
       setState((prev) => ({
         ...prev,
         habits: [optimistic, ...prev.habits],
       }));
-
-      void runSyncedMutation(async () => {
-        const res = await atomicaBackendClient.habits.createHabit(habitInput);
-        if (res.data) {
+      try {
+        const saved = await runSyncedMutation(async () => {
+          const res = await atomicaBackendClient.habits.createHabit(habitInput);
+          if (!res.data) return null;
           const savedHabit = res.data;
+          // Preserve an immediate tick made while creation was in flight, then persist it.
+          const current = stateRef.current.habits.find((h) => h.id === optimistic.id);
+          const wantsCompleted = current?.completed ?? false;
           setState((prev) => ({
             ...prev,
             habits: prev.habits.map((h) =>
-              h.id === optimistic.id ? savedHabit : h
+              h.id === optimistic.id
+                ? { ...savedHabit, completed: h.completed, completedMinutes: h.completedMinutes, weeklyHistory: h.weeklyHistory, streak: h.streak }
+                : h
             ),
           }));
-        }
-      }, snapshot);
+          if (wantsCompleted && !savedHabit.completed && atomicaBackendClient.mode === "api") {
+            const toggled = await atomicaBackendClient.habits.toggleCompletion(savedHabit.id, {
+              completed: true,
+              completedMinutes: current?.completedMinutes || savedHabit.targetMinutes,
+              dateKey: getCurrentLocalDateKey(),
+              timezone: getUserTimeZone(),
+            });
+            if (toggled.data) {
+              const confirmed = toggled.data.habit;
+              setState((prev) => ({
+                ...prev,
+                habits: prev.habits.map((h) => (h.id === savedHabit.id ? confirmed : h)),
+              }));
+              return confirmed;
+            }
+          }
+          return savedHabit;
+        }, snapshot);
+        return saved;
+      } finally {
+        pendingHabitCreatesRef.current.delete(optimistic.id);
+      }
     },
     [runSyncedMutation]
   );
@@ -899,66 +936,42 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
 
   const updateContributorScore = useCallback(
     (id: "sleep" | "work" | "exercise" | "rest", score: number) => {
-      const snapshot = stateRef.current;
+      // Preview only. Nothing is saved until saveEnergyInputs() is called.
       setState((prev) => {
         const contributors = prev.energy.contributors.map((c) => {
           if (c.id !== id) return c;
           const deltaNum = Math.round((score - 70) * 0.45);
-          return {
-            ...c,
-            score,
-            impactDelta: `${deltaNum >= 0 ? "+" : ""}${deltaNum}%`,
-            polarity:
-              deltaNum > 3
-                ? ("positive" as const)
-                : deltaNum < -2
-                  ? ("drain" as const)
-                  : ("neutral" as const),
-          };
+          return { ...c, score, impactDelta: `${deltaNum >= 0 ? "+" : ""}${deltaNum}%`,
+            polarity: deltaNum > 3 ? ("positive" as const) : deltaNum < -2 ? ("drain" as const) : ("neutral" as const) };
         });
-        const avg = Math.round(
-          contributors.reduce((acc, c) => acc + c.score, 0) /
-            Math.max(1, contributors.length)
-        );
-        return {
-          ...prev,
-          energy: {
-            ...prev.energy,
-            score: avg,
-            status:
-              avg >= 85
-                ? "Vibrant Flow"
-                : avg >= 75
-                  ? "Steady Flow"
-                  : "Gentle Recovery",
-            contributors,
-          },
-        };
+        const byId = Object.fromEntries(contributors.map((c) => [c.id, c.score]));
+        const weighted = Math.round(0.3 * (byId.sleep ?? 0) + 0.2 * (byId.work ?? 0) + 0.25 * (byId.exercise ?? 0) + 0.25 * (byId.rest ?? 0));
+        return { ...prev, energy: { ...prev.energy, score: Math.max(35, Math.min(99, weighted)),
+          status: weighted >= 85 ? "Peak Flow" : weighted >= 72 ? "Steady Flow" : weighted >= 58 ? "Steady Recovery" : "Gentle Recovery",
+          contributors } };
       });
-
-      void runSyncedMutation(async () => {
-        const res = await atomicaBackendClient.energy.updateContributor({
-          contributorId: id,
-          score,
-          dateKey: getCurrentLocalDateKey(),
-          timezone: getUserTimeZone(),
-        });
-        if (atomicaBackendClient.mode === "api" && res.data) {
-          const payload = res.data;
-          setState((prev) => ({
-            ...prev,
-            energy: {
-              ...prev.energy,
-              score: payload.score,
-              status: payload.status,
-              contributors: payload.contributors,
-            },
-          }));
-        }
-      }, snapshot);
     },
-    [runSyncedMutation]
+    []
   );
+
+  const saveEnergyInputs = useCallback(async (): Promise<boolean> => {
+    const contributors = stateRef.current.energy.contributors;
+    const byId = Object.fromEntries(contributors.map((c) => [c.id, c.score]));
+    const inputs = { sleep: byId.sleep ?? 0, work: byId.work ?? 0, exercise: byId.exercise ?? 0, rest: byId.rest ?? 0 };
+    if (atomicaBackendClient.mode !== "api") {
+      setState((prev) => ({ ...prev, energy: { ...prev.energy, savedInputs: inputs, hasSavedInputs: true } }));
+      return true;
+    }
+    const snapshot = stateRef.current;
+    const result = await runSyncedMutation(async () => {
+      const res = await enhancementsApi.saveEnergyInputs(inputs);
+      if (res.data) {
+        setState((prev) => ({ ...prev, energy: res.data!.snapshot }));
+      }
+      return res.data;
+    }, snapshot);
+    return Boolean(result);
+  }, [runSyncedMutation]);
 
   const updateUser = useCallback(
     (patch: Partial<UserProfile>) => {
@@ -1076,6 +1089,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       companionTimedOut,
       retryLastCompanionMessage,
       updateContributorScore,
+      saveEnergyInputs,
       updateUser,
       updateMemory,
       updatePrivacy,
@@ -1117,6 +1131,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       companionTimedOut,
       retryLastCompanionMessage,
       updateContributorScore,
+      saveEnergyInputs,
       updateUser,
       updateMemory,
       updatePrivacy,

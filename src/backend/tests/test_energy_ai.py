@@ -9,7 +9,7 @@ from app.services.ai.context import build_context, system_prompt
 from app.services.ai.providers import MockProvider, generate_reply
 
 ENERGY_KEYS = {"score", "status", "summary", "peakWindow", "aiObservation", "hourly", "contributors", "phases",
-               "factors", "historicalTrend"}
+               "factors", "historicalTrend", "savedInputs", "hasSavedInputs", "isIllustrativeEstimate"}
 
 
 def habits(done_flags):
@@ -59,7 +59,7 @@ def test_day_stats_and_weekly_point():
 
 
 # ---------------- serializers ----------------
-USER_KEYS = {"id", "firstName", "fullName", "email", "gender", "roleOrFocus", "initials", "streakDays", "compoundingScore",
+USER_KEYS = {"id", "firstName", "fullName", "email", "emailVerified", "gender", "roleOrFocus", "initials", "streakDays", "compoundingScore",
              "companionName", "companionTone", "dailyReminderTime", "eveningCheckInTime", "quietHoursEnabled",
              "weeklyDigestEnabled", "habitNudgesEnabled"}
 

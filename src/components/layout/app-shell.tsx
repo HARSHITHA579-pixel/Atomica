@@ -46,7 +46,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Close mobile drawer on route change or Escape key
   useEffect(() => {
-    setMobileOpen(false);
+    const frame = requestAnimationFrame(() => setMobileOpen(false));
+    return () => cancelAnimationFrame(frame);
   }, [pathname]);
 
   useEffect(() => {

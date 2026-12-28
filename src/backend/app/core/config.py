@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 350
 
     rate_limit_auth_per_min: int = 10
+    # Brevo transactional email (backend-only; never expose to frontend)
+    brevo_api_key: str = ""
+    brevo_sender_email: str = ""
+    brevo_sender_name: str = "Atomica"
+    frontend_url: str = ""
+    app_base_url: str = ""
+    email_token_ttl_hours: int = 24
+    password_reset_ttl_hours: int = 1
+    email_resend_cooldown_seconds: int = 60
 
     @property
     def origins(self) -> list[str]:
@@ -36,6 +45,15 @@ class Settings(BaseSettings):
         if url.startswith("postgresql://"):
             url = "postgresql+psycopg://" + url[len("postgresql://"):]
         return url
+
+    @property
+    def public_frontend_url(self) -> str:
+        url = (self.frontend_url or self.app_base_url or (self.origins[0] if self.origins else "")).rstrip("/")
+        return url
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.brevo_api_key and self.brevo_sender_email and self.public_frontend_url)
 
     @property
     def is_production(self) -> bool:

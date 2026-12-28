@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck, Menu, Sparkles } from "lucide-react";
+import { Bell, CheckCheck, LogOut, Menu, Settings, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "cn";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -26,7 +26,9 @@ export function TopHeader({
   pageSubtitle,
   compact = false,
 }: TopHeaderProps) {
-  const { state, markNotificationsRead } = useAtomica();
+  const { state, markNotificationsRead, signOut } = useAtomica();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [dateInfo, setDateInfo] = useState<{
     greeting: string;
@@ -39,10 +41,14 @@ export function TopHeader({
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const now = new Date();
-    const greeting = getLocalGreeting(now);
-    const formattedDate = formatLocalDisplayDate(now);
-    setDateInfo({ greeting, formattedDate });
+    const frame = requestAnimationFrame(() => {
+      const now = new Date();
+      setDateInfo({
+        greeting: getLocalGreeting(now),
+        formattedDate: formatLocalDisplayDate(now),
+      });
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -51,9 +57,12 @@ export function TopHeader({
       if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
       }
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setNotifOpen(false);
+      if (e.key === "Escape") { setNotifOpen(false); setProfileOpen(false); }
     };
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleEsc);
@@ -61,7 +70,7 @@ export function TopHeader({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEsc);
     };
-  }, [notifOpen]);
+  }, [notifOpen, profileOpen]);
 
   const unreadCount = useMemo(
     () => state.notifications.filter((n) => n.unread).length,
@@ -183,20 +192,48 @@ export function TopHeader({
           </AnimatePresence>
         </div>
 
-        <Link
-          href="/settings"
-          aria-label={`Profile settings for ${state.user.fullName}`}
-          className="flex items-center gap-2.5 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-muted/75"
-        >
-          <Avatar className="size-8 ring-1 ring-primary/35">
-            <AvatarFallback className="bg-gradient-to-br from-atomica-rose to-atomica-lavender text-xs font-semibold text-white">
-              {state.user.initials}
-            </AvatarFallback>
-          </Avatar>
-          <span className="hidden text-sm font-medium text-foreground sm:inline">
-            {state.user.firstName}
-          </span>
-        </Link>
+        <div ref={profileRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setProfileOpen((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={profileOpen}
+            aria-label={`Profile menu for ${state.user.fullName}`}
+            className="flex items-center gap-2.5 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-muted/75"
+          >
+            <Avatar className="size-8 ring-1 ring-primary/35">
+              <AvatarFallback className="bg-gradient-to-br from-atomica-rose to-atomica-lavender text-xs font-semibold text-white">
+                {state.user.initials}
+              </AvatarFallback>
+            </Avatar>
+            <span className="hidden text-sm font-medium text-foreground sm:inline">
+              {state.user.firstName}
+            </span>
+          </button>
+          <AnimatePresence>
+            {profileOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+                role="menu"
+                aria-label="Profile"
+                className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+              >
+                <Link href="/settings" role="menuitem" onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors hover:bg-muted">
+                  <Settings className="size-4" /> Settings
+                </Link>
+                <button type="button" role="menuitem"
+                  onClick={() => { setProfileOpen(false); void signOut(); }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-muted">
+                  <LogOut className="size-4" /> Sign out
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </header>
   );

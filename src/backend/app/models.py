@@ -36,6 +36,21 @@ class User(Base):
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     privacy: Mapped[dict] = mapped_column(JSON, default=lambda: dict(DEFAULT_PRIVACY))
     memory: Mapped[dict] = mapped_column(JSON, default=lambda: {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULT_MEMORY.items()})
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    session_version: Mapped[int] = mapped_column(Integer, default=0)
+    preferences: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AuthToken(Base):
+    __tablename__ = "auth_tokens"
+    __table_args__ = (Index("ix_authtoken_user_purpose", "user_id", "purpose"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("tok"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    purpose: Mapped[str] = mapped_column(String(16))  # verify | reset
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -47,6 +62,7 @@ class Habit(Base):
     cue: Mapped[str] = mapped_column(String(140))
     identity_tag: Mapped[str] = mapped_column(String(60))
     kind: Mapped[str] = mapped_column(String(10))
+    classification: Mapped[str] = mapped_column(String(10), default="positive")  # positive|negative|neutral
     category: Mapped[str] = mapped_column(String(16))
     time_of_day: Mapped[str] = mapped_column(String(10))
     frequency: Mapped[str] = mapped_column(String(12))
@@ -133,3 +149,70 @@ class EnergyOverride(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     date_key: Mapped[str] = mapped_column(String(10))
     scores: Mapped[dict] = mapped_column(JSON, default=dict)
+    computed_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class HabitReward(Base):
+    __tablename__ = "habit_rewards"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("rew"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    habit_id: Mapped[str] = mapped_column(ForeignKey("habits.id", ondelete="CASCADE"), index=True)
+    reward_text: Mapped[str] = mapped_column(String(200))
+    milestone_label: Mapped[str] = mapped_column(String(160))
+    target_count: Mapped[int] = mapped_column(Integer)
+    window_days: Mapped[int] = mapped_column(Integer, default=7)
+    start_date_key: Mapped[str] = mapped_column(String(10))
+    achieved_date_key: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    claimed: Mapped[bool] = mapped_column(Boolean, default=False)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reminder_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RoutineItem(Base):
+    __tablename__ = "routine_items"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("rtn"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    time_of_day: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RoutineCompletion(Base):
+    __tablename__ = "routine_completions"
+    __table_args__ = (UniqueConstraint("routine_item_id", "date_key", name="uq_routine_day"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("rtc"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    routine_item_id: Mapped[str] = mapped_column(ForeignKey("routine_items.id", ondelete="CASCADE"))
+    date_key: Mapped[str] = mapped_column(String(10))
+    completed: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class TodoItem(Base):
+    __tablename__ = "todo_items"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("todo"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    priority: Mapped[str] = mapped_column(String(10), default="medium")
+    due_date_key: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    due_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class DailyGlance(Base):
+    __tablename__ = "daily_glances"
+    __table_args__ = (UniqueConstraint("user_id", "date_key", name="uq_glance_user_day"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("glc"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    date_key: Mapped[str] = mapped_column(String(10))
+    message: Mapped[str] = mapped_column(String(400))
+    source: Mapped[str] = mapped_column(String(16), default="fallback")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

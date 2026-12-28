@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.envelope import ApiError
-from app.core.security import decode_session_token
+from app.core.security import decode_session_payload
 from app.models import User
 from app.services import timeutil as tu
 from app.services.workspace import Workspace
@@ -16,10 +16,12 @@ COOKIE_NAME = "atomica_session"
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     token = request.cookies.get(COOKIE_NAME)
-    uid = decode_session_token(token, get_settings().secret_key) if token else None
-    user = db.get(User, uid) if uid else None
-    if user is None:
+    payload = decode_session_payload(token, get_settings().secret_key) if token else None
+    user = db.get(User, payload["sub"]) if payload else None
+    if user is None or int(payload.get("ver", 0)) != int(user.session_version or 0):
         raise ApiError("UNAUTHORIZED", "Please sign in to continue.", 401)
+    if not user.email_verified:
+        raise ApiError("EMAIL_NOT_VERIFIED", "Please verify your email before continuing.", 403)
     return user
 
 

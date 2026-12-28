@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { useAtomica } from "@/context/atomica-context";
 import type { AtomicaState } from "@/types/atomica";
+import { enhancementsApi } from "@/lib/enhancements-api";
 
 interface OverviewInsight {
   title: string;
@@ -187,6 +189,14 @@ function ProgressBar({
 
 function OverviewContent() {
   const { state, setDraftCompanionPrompt } = useAtomica();
+  const [glance, setGlance] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    enhancementsApi.todayGlance()
+      .then((r) => { if (active && r.data?.message) setGlance(r.data.message); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   const { energy, habits, user, weeklyOverview } = state;
   const doneCount = habits.filter((h) => h.completed).length;
   const remaining = habits.filter((h) => !h.completed);
@@ -243,11 +253,9 @@ function OverviewContent() {
         <h2 className="font-editorial mt-3 max-w-2xl text-3xl leading-tight font-medium tracking-tight text-balance text-foreground sm:text-4xl">
           {headline}
         </h2>
-        {energy.summary && (
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-            {energy.summary}
-          </p>
-        )}
+        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
+          {glance ?? energy.summary}
+        </p>
       </section>
 
       <dl className="mt-10 grid grid-cols-2 border-y border-border lg:grid-cols-4">

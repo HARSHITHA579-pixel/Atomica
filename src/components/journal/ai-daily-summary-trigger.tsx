@@ -44,12 +44,13 @@ export function AiDailySummaryTrigger({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setLoadingSummary(true);
+    const frame = requestAnimationFrame(() => setLoadingSummary(true));
     void refreshDailySummary(selectedDate ?? undefined).finally(() => {
       if (active) setLoadingSummary(false);
     });
     return () => {
       active = false;
+      cancelAnimationFrame(frame);
     };
   }, [open, selectedDate, refreshDailySummary]);
 

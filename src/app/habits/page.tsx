@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useMemo, useState, type SubmitEvent } from "react";
+import React, { useEffect, useId, useMemo, useState, type SubmitEvent } from "react";
 import { motion } from "framer-motion";
 import {
   Check,
@@ -36,7 +36,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAtomica } from "@/context/atomica-context";
-import type { Habit, HabitFrequency, HabitKind, TimeOfDayBucket } from "@/types/atomica";
+import type { Habit, HabitClassification, HabitFrequency, HabitKind, TimeOfDayBucket } from "@/types/atomica";
+import { RewardCelebrationDialog, RewardHistory } from "@/components/habits/habit-experience";
+import { enhancementsApi, suggestClassificationLocal } from "@/lib/enhancements-api";
+
+const TOUR: Record<string, string> = {
+  name: "Enter the habit you want to build or reduce. Start with something specific and easy to recognize.",
+  cue: "A cue is something that reminds you to start. Habit stacking means attaching your new habit to an existing routine. For example: After brushing my teeth, I will meditate for two minutes.",
+  target: "Start with a small target you can realistically repeat. You can increase it as the habit becomes easier.",
+  frequency: "Choose a frequency that feels easy to maintain. Starting small is better than choosing an ambitious routine you cannot sustain.",
+  time: "Choose a time that naturally fits your schedule. If it doesn't work, experiment and adjust it. The goal is to discover what works for you.",
+  area: "Choose the area this habit supports, such as vitality, focus, mindfulness or recovery. This helps Atomica understand your priorities.",
+};
+function TourNote({ show, text }: { show: boolean; text: string }) {
+  if (!show) return null;
+  return <p className="rounded-xl border border-primary/25 bg-primary/8 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">{text}</p>;
+}
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const FREQUENCIES: HabitFrequency[] = [
@@ -58,7 +73,11 @@ function HabitsContent() {
   const { state, hydrated, toggleHabit, addHabit, updateHabitSettings } =
     useAtomica();
 
-  const [kindFilter, setKindFilter] = useState<"all" | HabitKind>("all");
+  const [kindFilter, setKindFilter] = useState<"all" | HabitKind | "neutral">("all");
+  const [classification, setClassification] = useState<HabitClassification>("positive");
+  const [classificationTouched, setClassificationTouched] = useState(false);
+  const [showTour, setShowTour] = useState(false);
+  const [celebration, setCelebration] = useState<{ id: string; title: string } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
 
@@ -82,18 +101,39 @@ function HabitsContent() {
   const identityId = useId();
   const targetId = useId();
 
+  const classificationOf = (h: Habit): HabitClassification =>
+    h.classification ?? (h.kind === "reduce" ? "negative" : "positive");
   const positiveHabits = useMemo(
-    () => state.habits.filter((h) => h.kind === "positive"),
+    () => state.habits.filter((h) => classificationOf(h) === "positive"),
     [state.habits]
   );
   const reduceHabits = useMemo(
-    () => state.habits.filter((h) => h.kind === "reduce"),
+    () => state.habits.filter((h) => classificationOf(h) === "negative"),
+    [state.habits]
+  );
+  const neutralHabits = useMemo(
+    () => state.habits.filter((h) => classificationOf(h) === "neutral"),
     [state.habits]
   );
 
+  useEffect(() => {
+    if (!createOpen) return;
+    let active = true;
+    enhancementsApi.getPreferences()
+      .then((r) => { if (active && r.data && !r.data.createHabitTourCompleted) setShowTour(true); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [createOpen]);
+
+  const finishTour = () => {
+    setShowTour(false);
+    enhancementsApi.patchPreferences({ createHabitTourCompleted: true }).catch(() => undefined);
+  };
+
   const stats = useMemo(() => {
-    const total = state.habits.length;
-    const completed = state.habits.filter((h) => h.completed).length;
+    const active = state.habits.filter((h) => (h.classification ?? (h.kind === "reduce" ? "negative" : "positive")) !== "neutral");
+    const total = active.length;
+    const completed = active.filter((h) => h.completed).length;
     const pct = Math.round((completed / Math.max(1, total)) * 100);
     const bestStreak = state.habits.reduce(
       (max, h) => Math.max(max, h.bestStreak),
@@ -102,12 +142,14 @@ function HabitsContent() {
     return { total, completed, pct, bestStreak };
   }, [state.habits]);
 
-  const handleCreate = (e: SubmitEvent<HTMLFormElement>) => {
+  const handleCreate = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!title.trim() || !cue.trim()) return;
     const parsedMinutes = parseInt(targetLabel, 10);
-    addHabit({
-      kind,
+    const createdTitle = title.trim();
+    const saved = await addHabit({
+      kind: classification === "negative" ? "reduce" : "positive",
+      classification,
       title: title.trim(),
       cue: cue.trim(),
       identityTag: identityTag.trim() || "Consistent Mover",
@@ -119,7 +161,10 @@ function HabitsContent() {
     });
     setTitle("");
     setCue("");
+    setClassificationTouched(false);
+    finishTour();
     setCreateOpen(false);
+    if (saved) setCelebration({ id: saved.id, title: createdTitle });
   };
 
   const openEditDialog = (habit: Habit) => {
@@ -169,7 +214,7 @@ function HabitsContent() {
                         : "bg-primary/14 text-atomica-deep-rose"
                     )}
                   >
-                    {habit.kind === "positive" ? "Build" : "Reduce"}
+                    {(habit.classification ?? (habit.kind === "reduce" ? "negative" : "positive")) === "neutral" ? "Neutral" : habit.kind === "positive" ? "Build" : "Reduce"}
                   </span>
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">
                     {habit.timeOfDay}
@@ -264,7 +309,7 @@ function HabitsContent() {
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
               <DialogTrigger
                 render={
-                  <Button className="h-9 rounded-full px-4 text-xs shadow-xs">
+                  <Button className="atomica-add-habit-pulse h-9 rounded-full px-4 text-xs shadow-xs">
                     <Plus className="size-3.5" />
                     Add habit
                   </Button>
@@ -303,14 +348,43 @@ function HabitsContent() {
                   </div>
 
                   <div className="space-y-1.5">
+                    <span className="text-xs font-medium">Classification</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([
+                        { id: "positive", label: "Positive" },
+                        { id: "negative", label: "Negative" },
+                        { id: "neutral", label: "Neutral" },
+                      ] as const).map((opt) => (
+                        <button key={opt.id} type="button"
+                          onClick={() => { setClassification(opt.id); setClassificationTouched(true); setKind(opt.id === "negative" ? "reduce" : "positive"); }}
+                          className={cn("rounded-xl border px-3 py-2 text-xs font-semibold transition-colors",
+                            classification === opt.id ? "border-primary/50 bg-primary/14 text-primary" : "border-border bg-muted/40 text-muted-foreground")}>
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Suggested from the habit name — change it if it does not fit your goal. Neutral habits are tracked without affecting your growth or energy score.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
                     <label htmlFor={titleId} className="text-xs font-medium">
                       Habit name
                     </label>
+                    <TourNote show={showTour} text={TOUR.name} />
                     <Input
                       id={titleId}
                       required
                       value={title}
-                      onChange={(e) => setTitle(e.target.value)}
+                      onChange={(e) => {
+                        setTitle(e.target.value);
+                        if (!classificationTouched) {
+                          const suggested = suggestClassificationLocal(e.target.value);
+                          setClassification(suggested);
+                          setKind(suggested === "negative" ? "reduce" : "positive");
+                        }
+                      }}
                       placeholder={
                         kind === "positive"
                           ? "e.g., 10m Evening Stretch"
@@ -325,6 +399,7 @@ function HabitsContent() {
                         ? "Cue / Habit stack"
                         : "Friction / Replacement cue"}
                     </label>
+                    <TourNote show={showTour} text={TOUR.cue} />
                     <Input
                       id={cueId}
                       required
@@ -343,6 +418,7 @@ function HabitsContent() {
                       <label htmlFor={targetId} className="text-xs font-medium">
                         Target
                       </label>
+                      <TourNote show={showTour} text={TOUR.target} />
                       <Input
                         id={targetId}
                         value={targetLabel}
@@ -364,6 +440,7 @@ function HabitsContent() {
 
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium">Frequency</span>
+                    <TourNote show={showTour} text={TOUR.frequency} />
                     <div className="flex flex-wrap gap-1.5">
                       {FREQUENCIES.map((f) => (
                         <button
@@ -386,6 +463,7 @@ function HabitsContent() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <span className="text-xs font-medium">Time of day</span>
+                      <TourNote show={showTour} text={TOUR.time} />
                       <div className="flex flex-wrap gap-1">
                         {(["morning", "afternoon", "evening"] as const).map(
                           (t) => (
@@ -409,6 +487,7 @@ function HabitsContent() {
 
                     <div className="space-y-1.5">
                       <span className="text-xs font-medium">Area</span>
+                      <TourNote show={showTour} text={TOUR.area} />
                       <div className="flex flex-wrap gap-1">
                         {(
                           ["vitality", "focus", "mindfulness", "recovery"] as const
@@ -431,6 +510,10 @@ function HabitsContent() {
                     </div>
                   </div>
 
+                  <button type="button" onClick={() => setShowTour((v) => !v)}
+                    className="text-xs font-semibold text-atomica-deep-rose hover:underline">
+                    Know about these fields?
+                  </button>
                   <DialogFooter>
                     <Button type="submit" className="rounded-xl">
                       Save habit
@@ -468,6 +551,7 @@ function HabitsContent() {
                 { id: "all", label: `All (${state.habits.length})` },
                 { id: "positive", label: `Positive (${positiveHabits.length})` },
                 { id: "reduce", label: `To Reduce (${reduceHabits.length})` },
+                { id: "neutral", label: `Neutral (${neutralHabits.length})` },
               ] as const
             ).map((tab) => (
               <button
@@ -610,6 +694,23 @@ function HabitsContent() {
           {renderHabitList(reduceHabits)}
         </section>
       )}
+
+      {(kindFilter === "all" || kindFilter === "neutral") && neutralHabits.length > 0 && (
+        <section aria-labelledby="neutral-habits-heading" className="space-y-3">
+          <h2 id="neutral-habits-heading" className="text-sm font-semibold tracking-wide text-foreground uppercase">
+            Neutral Habits ({neutralHabits.length})
+          </h2>
+          {renderHabitList(neutralHabits)}
+        </section>
+      )}
+
+      <RewardHistory />
+      <RewardCelebrationDialog
+        habitId={celebration?.id ?? null}
+        habitTitle={celebration?.title ?? ""}
+        open={Boolean(celebration)}
+        onOpenChange={(v) => { if (!v) setCelebration(null); }}
+      />
 
       {/* Habit History */}
       <section aria-labelledby="habit-history-heading" className="atomica-card p-5 sm:p-6">

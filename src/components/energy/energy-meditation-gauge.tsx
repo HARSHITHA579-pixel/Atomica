@@ -47,9 +47,9 @@ void main() {
   float softGlow = exp(-distSq * scale * 2.2);
 
   vec3 shadowCol = vec3(0.18, 0.11, 0.18);
-  vec3 energyBounce = mix(vec3(1.0, 0.42, 0.42), vec3(0.608, 0.608, 0.80), 0.45);
+  vec3 energyBounce = mix(vec3(0.62, 0.24, 0.32), vec3(0.91, 0.62, 0.66), uFill);  // burgundy -> dusty rose with score
   vec3 col = mix(shadowCol, energyBounce, 0.35 + 0.55 * uFill);
-  float alpha = softGlow * (0.20 + 0.14 * uFill);
+  float alpha = softGlow * (0.10 + 0.34 * uFill);  // subdued when low, brighter glow when high
   gl_FragColor = vec4(col * alpha, alpha);
 }
 `;
@@ -224,7 +224,7 @@ void main() {
 
   // Gentle flowing vertical pulse through the filled body
   float flowShimmer = 0.07 * sin(vLocalPos.y * 28.0 - uTime * 2.6);
-  float coreRadiance = 0.72 + 0.38 * pow(ndv, 1.2) + 0.22 * diff1 + flowShimmer;
+  float coreRadiance = (0.52 + 0.55 * uFill) + 0.38 * pow(ndv, 1.2) + 0.22 * diff1 + flowShimmer;
   vec3 filledCol = energyGrad * coreRadiance;
 
   // Keep T-shirt, shorts/pants, hair & facial features clearly distinct inside the glowing energy fill

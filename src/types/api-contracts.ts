@@ -194,7 +194,7 @@ export type CreateHabitRequest = Pick<
   | "frequency"
   | "targetLabel"
   | "targetMinutes"
->;
+> & { classification?: "positive" | "negative" | "neutral"; rewardText?: string };
 
 export type UpdateHabitSettingsRequest = Partial<
   Pick<Habit, "frequency" | "targetLabel" | "targetMinutes" | "cue">

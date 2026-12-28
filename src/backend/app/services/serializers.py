@@ -49,13 +49,14 @@ def user_dict(u, streak_days: int) -> dict:
         "eveningCheckInTime": u.evening_checkin_time,
         "quietHoursEnabled": u.quiet_hours,
         "weeklyDigestEnabled": u.weekly_digest,
-        "habitNudgesEnabled": u.habit_nudges,
+        "habitNudgesEnabled": u.habit_nudges, "emailVerified": bool(getattr(u, "email_verified", True)),
     }
 
 
 def habit_dict(h, view: dict) -> dict:
     return {
         "id": h.id, "title": h.title, "cue": h.cue, "identityTag": h.identity_tag, "kind": h.kind,
+        "classification": getattr(h, "classification", None) or ("negative" if h.kind == "reduce" else "positive"),
         "category": h.category, "timeOfDay": h.time_of_day, "frequency": h.frequency,
         "targetLabel": h.target_label, "targetMinutes": h.target_minutes,
         "completedMinutes": view["completedMinutes"], "completed": view["completed"],

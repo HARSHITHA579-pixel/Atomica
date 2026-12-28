@@ -10,6 +10,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_db.name}"
 os.environ["ALLOWED_ORIGINS"] = "https://atomica.vercel.app"
 os.environ["COOKIE_SECURE"] = "true"
 os.environ["COOKIE_SAMESITE"] = "lax"
+os.environ.setdefault("BREVO_API_KEY", "test-key")
+os.environ.setdefault("BREVO_SENDER_EMAIL", "atomica@example.com")
+os.environ.setdefault("FRONTEND_URL", "https://atomica.vercel.app")
 
 from app.main import app  # noqa: E402
 
@@ -20,7 +23,12 @@ def client():
         yield test_client
 
 
-def test_health_and_auth_session(client):
+def test_health_and_auth_session(client, monkeypatch):
+    sent = {}
+    import app.routers.auth as auth_mod
+    from app.core.ratelimit import RateLimiter
+    monkeypatch.setattr(auth_mod, '_limiter', RateLimiter(1000, 60.0))
+    monkeypatch.setattr(auth_mod, 'send_verification_email', lambda e, n, t: sent.update(token=t))
     health = client.get("/v1/health")
     assert health.status_code == 200
     assert health.json()["data"]["status"] == "ok"
@@ -36,8 +44,18 @@ def test_health_and_auth_session(client):
         },
     )
     assert signup.status_code == 201
-    assert "atomica_session" in signup.headers["set-cookie"]
-    cookie = signup.headers["set-cookie"]
+    assert signup.json()["data"]["verificationRequired"] is True
+    # Unverified users cannot sign in yet.
+    blocked = client.post("/v1/auth/signin", json={"email": "test@example.com", "password": "correct horse battery"})
+    assert blocked.status_code == 403
+    verify = client.post("/v1/auth/verify-email", json={"token": sent["token"]})
+    assert verify.status_code == 200 and verify.json()["data"]["verified"] is True
+    again = client.post("/v1/auth/verify-email", json={"token": sent["token"]})
+    assert again.json()["data"]["alreadyVerified"] is True
+    signin0 = client.post("/v1/auth/signin", json={"email": "test@example.com", "password": "correct horse battery"})
+    assert signin0.status_code == 200
+    assert "atomica_session" in signin0.headers["set-cookie"]
+    cookie = signin0.headers["set-cookie"]
     assert "HttpOnly" in cookie
     assert "Secure" in cookie
     assert "SameSite=lax" in cookie

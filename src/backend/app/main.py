@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.core.db import init_db
 from app.core.envelope import respond
 from app.deps import COOKIE_NAME
-from app.routers import ai, auth, energy, habits, insights, journal, notifications, profile, workspace
+from app.routers import ai, auth, energy, habits, insights, journal, notifications, productivity, profile, workspace
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 settings = get_settings()
@@ -85,5 +85,5 @@ def health(request: Request):
 
 
 for r in (auth.router, profile.router, workspace.router, habits.router, journal.router, energy.router,
-          ai.router, insights.router, notifications.router):
+          ai.router, insights.router, notifications.router, productivity.router):
     app.include_router(r)

@@ -90,7 +90,7 @@ def _phases(hourly: list[dict]) -> list[dict]:
         ("Afternoon", "12:00 PM – 5:30 PM", hourly[3:6], ("Peak Output", "Steady Recovery", "Afternoon Dip")),
         ("Evening", "5:30 PM – 10:30 PM", hourly[6:9], ("Bright Evening", "Gentle Wind-Down", "Deep Rest Mode")),
     ]
-    notes = ("Strong window — protect it.", "Reasonable window — keep it simple.", "Go gently here.")
+    notes = ("Strong window — protect it.", "Reasonable window — keep it simple.", "Lower window — keep the next step small.")
     out = []
     for name, window, pts, labels in spec:
         score = round(sum(p["energy"] for p in pts) / len(pts))
@@ -145,7 +145,7 @@ def observation(scores: dict[str, int], score: int, status: str) -> str:
     )
 
 
-def build_snapshot(habits: list[dict], overrides: dict | None, history: list[dict]) -> dict:
+def build_snapshot(habits: list[dict], overrides: dict | None, history: list[dict], saved_inputs: dict | None = None) -> dict:
     """history: [{"date": date, "score": int, "sleep": int, "rest": int}]"""
     scores = contributor_scores(habits, overrides)
     score = overall_score(scores)
@@ -163,6 +163,9 @@ def build_snapshot(habits: list[dict], overrides: dict | None, history: list[dic
         "contributors": _contributor_items(scores, set((overrides or {}).keys())),
         "phases": _phases(hourly),
         "factors": _factors(scores),
+        "savedInputs": saved_inputs,
+        "hasSavedInputs": saved_inputs is not None,
+        "isIllustrativeEstimate": True,
         "historicalTrend": [
             {
                 "date": month_day(p["date"]),

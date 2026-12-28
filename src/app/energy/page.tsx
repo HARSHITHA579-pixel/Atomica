@@ -61,12 +61,14 @@ export default function EnergyPage() {
 }
 
 function EnergyContent() {
-  const { state, hydrated, updateContributorScore, handleUnauthorizedError } =
+  const { state, hydrated, updateContributorScore, saveEnergyInputs, handleUnauthorizedError } =
     useAtomica();
   const { energy } = state;
 
   const [dayWindow, setDayWindow] = useState<DayWindowFilter>("all");
   const [trendRange, setTrendRange] = useState<TrendRangeFilter>("14d");
+  const [savingEnergy, setSavingEnergy] = useState(false);
+  const [energySaveMsg, setEnergySaveMsg] = useState<string | null>(null);
   const [historicalPoints, setHistoricalPoints] = useState<EnergyHistoryPoint[]>(
     energy.historicalTrend
   );
@@ -367,7 +369,7 @@ function EnergyContent() {
             Core Energy Contributions
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Adjust sliders to preview how sleep, workload, activity, and rest shift your estimated score.
+            Adjust sliders to preview, then save today&apos;s inputs. Your score, phases and history are calculated from the saved values — an explainable estimate, not a medical measurement.
           </p>
 
           <div className="mt-5 space-y-5">
@@ -417,6 +419,21 @@ function EnergyContent() {
               );
             })}
           </div>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button type="button" disabled={savingEnergy}
+              onClick={async () => {
+                setSavingEnergy(true); setEnergySaveMsg(null);
+                const ok = await saveEnergyInputs();
+                setSavingEnergy(false);
+                setEnergySaveMsg(ok ? "Saved today's energy inputs." : "Could not save. Please try again.");
+              }}
+              className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
+              {savingEnergy ? "Saving…" : "Save today's energy inputs"}
+            </button>
+            <span role="status" className="text-xs text-muted-foreground">
+              {energySaveMsg ?? (energy.hasSavedInputs ? "Showing your saved inputs for today. Edit and save again to update." : "Not saved yet for today — preview only until you save.")}
+            </span>
+          </div>
         </section>
 
         {/* Historical Energy Trends */}
@@ -433,7 +450,7 @@ function EnergyContent() {
                 Historical Energy Trends
               </h2>
               <p className="text-xs text-muted-foreground">
-                {trendRange.toUpperCase()} estimated vitality &amp; recovery progression
+                {trendRange.toUpperCase()} saved daily energy inputs only — no fabricated days
               </p>
             </div>
             <div className="flex items-center gap-2">

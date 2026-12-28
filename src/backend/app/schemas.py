@@ -64,6 +64,8 @@ class CreateHabitIn(In):
     cue: str = Field(min_length=2, max_length=140)
     identity_tag: str = Field(default="Consistent Mover", max_length=60)
     kind: Literal["positive", "reduce"]
+    classification: Literal["positive", "negative", "neutral"] | None = None
+    reward_text: str | None = Field(default=None, max_length=200)
     category: Literal["vitality", "focus", "mindfulness", "recovery"]
     time_of_day: Literal["morning", "afternoon", "evening", "anytime"]
     frequency: Literal["Daily", "Weekdays", "5x / week", "3x / week"]
@@ -118,3 +120,70 @@ class JournalSummaryIn(In):
 
 class TimezoneIn(In):
     timezone: str = Field(default="UTC", max_length=64)
+
+
+class EmailIn(In):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class TokenIn(In):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class ResetPasswordIn(In):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class EnergyInputsIn(In):
+    sleep: int = Field(ge=0, le=100)
+    work: int = Field(ge=0, le=100)
+    exercise: int = Field(ge=0, le=100)
+    rest: int = Field(ge=0, le=100)
+    date_key: str = Field(pattern=DATE_KEY)
+    timezone: str = Field(default="UTC", max_length=64)
+
+
+class RoutineIn(In):
+    title: str = Field(min_length=1, max_length=160)
+    time_of_day: str | None = Field(default=None, pattern=TIME_24H)
+    sort_order: int | None = Field(default=None, ge=0, le=10000)
+
+
+class RoutinePatchIn(In):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    time_of_day: str | None = Field(default=None, pattern=TIME_24H)
+    sort_order: int | None = Field(default=None, ge=0, le=10000)
+
+
+class RoutineToggleIn(In):
+    completed: bool
+    date_key: str = Field(pattern=DATE_KEY)
+    timezone: str = Field(default="UTC", max_length=64)
+
+
+class TodoIn(In):
+    title: str = Field(min_length=1, max_length=200)
+    progress: int = Field(default=0, ge=0, le=100)
+    priority: Literal["low", "medium", "high"] = "medium"
+    due_date_key: str | None = Field(default=None, pattern=DATE_KEY)
+    due_time: str | None = Field(default=None, pattern=TIME_24H)
+
+
+class TodoPatchIn(In):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    progress: int | None = Field(default=None, ge=0, le=100)
+    priority: Literal["low", "medium", "high"] | None = None
+    due_date_key: str | None = Field(default=None, pattern=DATE_KEY)
+    due_time: str | None = Field(default=None, pattern=TIME_24H)
+    sort_order: int | None = Field(default=None, ge=0, le=10000)
+
+
+class PreferencesIn(In):
+    create_habit_tour_completed: bool | None = None
+    two_minute_onboarding_completed: bool | None = None
+
+
+class RewardIn(In):
+    habit_id: str = Field(min_length=1, max_length=32)
+    reward_text: str = Field(min_length=1, max_length=200)

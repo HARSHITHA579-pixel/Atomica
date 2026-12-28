@@ -132,3 +132,61 @@ def energy_observation(request: Request, user: m.User = Depends(current_user), d
     snap = _ws(request, db, user).energy_snapshot()
     return respond(request, {"observation": snap["aiObservation"],
                              "generatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")})
+
+
+@router.get("/today-glance")
+def today_glance(request: Request, dateKey: str | None = None,
+                 user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Personalized daily message from real habits/energy/journal/memory. Cached per user per day."""
+    ws = _ws(request, db, user, dateKey)
+    existing = db.scalar(select(m.DailyGlance).where(m.DailyGlance.user_id == user.id,
+                                                     m.DailyGlance.date_key == ws.today_key))
+    if existing:
+        return respond(request, {"dateKey": ws.today_key, "message": existing.message, "source": existing.source})
+    active = [h for h in ws.habits if getattr(h, "classification", "positive") != "neutral"]
+    done = sum(1 for h in active if h.id in ws.today_log)
+    score, status = ws.today_energy()
+    saved = ws.overrides_by_date.get(ws.today_key)
+    recent_energy = [ws.day(d)["score"] for d in tu.last_n_dates(ws.today, 7)
+                     if tu.to_key(d) in ws.overrides_by_date]
+    journal = ws.journal_payload(limit=5)
+    mem = sz.memory_dict(user.memory)
+    facts = {
+        "firstName": user.first_name, "habitsDone": done, "habitsTotal": len(active),
+        "streakDays": ws.overall_streak(), "energyScore": score if saved else None,
+        "energyStatus": status if saved else None,
+        "recentEnergyScores": recent_energy,
+        "recentMoods": [j["mood"] for j in journal],
+        "goals": mem.get("goals", []), "preferences": mem.get("preferences", []),
+    }
+    # Deterministic real-data fallback (also used when no LLM is configured).
+    if facts["energyScore"] is not None and facts["energyScore"] < 58:
+        fallback = "Your saved energy is lower today. Focus on recovery and keep the next step small."
+    elif active and done == len(active):
+        fallback = "You've completed today's habits. Protect the routine that is working and let it compound."
+    elif done > 0:
+        fallback = f"You've completed {done} of {len(active)} habits today. Keep the next step small and achievable."
+    elif ws.overall_streak() > 0:
+        fallback = f"You're on a {ws.overall_streak()}-day streak. One small habit today keeps the momentum."
+    else:
+        fallback = "Start with the two-minute version of one habit today — showing up is the win."
+    message, source = fallback, "fallback"
+    from app.core.config import get_settings
+    settings = get_settings()
+    if settings.llm_provider == "openai" and settings.llm_base_url and settings.llm_model:
+        ctx = build_context(user=ws.user_payload(), memory=mem, privacy=sz.privacy_dict(user.privacy),
+                            habits=ws.habits_payload(), energy=ws.energy_snapshot(),
+                            journal=journal, recent_chat=[])
+        prompt = ("Write ONE short encouraging sentence (max 28 words) for Today at a Glance using ONLY these facts, "
+                  f"inventing nothing: {facts}. Do not mention facts that are null or empty.")
+        text, provider = generate_reply(ctx, [], prompt)
+        if provider != "mock-fallback" and text.strip():
+            message, source = text.strip()[:400], "ai"
+    # Avoid repeating yesterday's exact message.
+    yesterday = db.scalar(select(m.DailyGlance).where(m.DailyGlance.user_id == user.id)
+                          .order_by(m.DailyGlance.date_key.desc()))
+    if yesterday and yesterday.message == message and source == "fallback":
+        message = fallback + " One tiny step is enough."
+    db.add(m.DailyGlance(user_id=user.id, date_key=ws.today_key, message=message, source=source))
+    db.commit()
+    return respond(request, {"dateKey": ws.today_key, "message": message, "source": source, "facts": facts})

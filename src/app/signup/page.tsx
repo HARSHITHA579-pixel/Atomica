@@ -20,6 +20,7 @@ import { useAtomica } from "@/context/atomica-context";
 import { getUserTimeZone } from "@/lib/date-utils";
 import { normalizeUnknownError } from "@/services/api-client";
 import { atomicaBackendClient } from "@/services/atomica-client";
+import { enhancementsApi } from "@/lib/enhancements-api";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -32,6 +33,8 @@ export default function SignUpPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [resendMsg, setResendMsg] = useState<string | null>(null);
 
   const firstNameId = useId();
   const fullNameId = useId();
@@ -58,7 +61,10 @@ export default function SignUpPage() {
         password,
         timezone: getUserTimeZone(),
       });
-      if (res.ok && res.data) {
+      const data = res.data as unknown as { verificationRequired?: boolean; message?: string; session?: unknown } | null;
+      if (res.ok && data?.verificationRequired) {
+        setVerifyNotice(data.message ?? "Check your email to verify your account before signing in.");
+      } else if (res.ok && res.data) {
         await completeAuthBootstrap();
         router.replace("/");
       }
@@ -121,6 +127,23 @@ export default function SignUpPage() {
             </div>
           )}
 
+          {verifyNotice ? (
+            <div role="status" className="space-y-4 text-sm leading-relaxed">
+              <p>{verifyNotice}</p>
+              <p className="text-muted-foreground">We sent a verification link to <strong>{email}</strong>. It expires in 24 hours.</p>
+              {resendMsg && <p className="text-muted-foreground">{resendMsg}</p>}
+              <Button type="button" variant="outline" className="h-11 w-full rounded-full"
+                onClick={async () => {
+                  try { const r = await enhancementsApi.resendVerification(email.trim()); setResendMsg(r.data?.message ?? "Verification email resent."); }
+                  catch (err) { setResendMsg(normalizeUnknownError(err).message); }
+                }}>
+                Resend verification email
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                Already verified? <Link href="/signin" className="font-semibold text-atomica-deep-rose hover:underline">Sign in</Link>
+              </p>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -233,6 +256,7 @@ export default function SignUpPage() {
               {!submitting && <ArrowRight className="size-4" />}
             </Button>
           </form>
+          )}
 
           <p className="mt-5 text-center text-xs text-muted-foreground">
             Already have an account?{" "}

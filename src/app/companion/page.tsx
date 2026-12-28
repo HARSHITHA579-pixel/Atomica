@@ -130,7 +130,7 @@ function CompanionContent() {
   return (
     <section
       aria-label="Conversation with AI Companion"
-      className="relative flex h-full min-h-0 flex-col"
+      className="aura-immersive relative flex h-full min-h-0 flex-col"
     >
       {/* Slim identity bar */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -426,8 +426,9 @@ function CompanionContent() {
         </div>
       </div>
 
-      {/* Composer */}
-      <div className="px-4 pb-4 sm:px-6 sm:pb-6">
+      {/* Composer: floats near centre on first open, transitions down once typing/conversation starts */}
+      <div className={cn("px-4 pb-4 transition-all duration-500 ease-out motion-reduce:transition-none sm:px-6 sm:pb-6",
+        isEmpty && !input.trim() ? "-translate-y-[18vh]" : "translate-y-0")}>
         <div className="mx-auto w-full max-w-3xl">
           {voiceActive && (
             <div className="mb-2 flex items-center justify-between px-2 text-xs text-atomica-deep-rose">
@@ -447,7 +448,7 @@ function CompanionContent() {
           <form
             ref={formRef}
             onSubmit={handleSend}
-            className="flex items-end gap-2 rounded-[28px] border border-border bg-card p-2 shadow-[0_12px_36px_-18px_rgba(48,32,45,0.35)] transition-colors focus-within:border-primary/50"
+            className="flex items-end gap-2 rounded-[28px] border border-primary/25 bg-card/85 p-2 shadow-[0_18px_50px_-18px_rgba(122,46,63,0.55)] backdrop-blur-md transition-colors focus-within:border-primary/60"
           >
             <label htmlFor={inputId} className="sr-only">
               Message {companionName}

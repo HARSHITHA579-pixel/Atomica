@@ -45,10 +45,10 @@ def is_valid_email(email: str) -> bool:
     return bool(EMAIL_RE.match(email)) and len(email) <= 254
 
 
-def create_session_token(user_id: str, secret: str, days: int, now: datetime | None = None) -> tuple[str, datetime]:
+def create_session_token(user_id: str, secret: str, days: int, now: datetime | None = None, session_version: int = 0) -> tuple[str, datetime]:
     now = now or datetime.now(timezone.utc)
     exp = now + timedelta(days=days)
-    token = jwt.encode({"sub": user_id, "iat": int(now.timestamp()), "exp": int(exp.timestamp())}, secret, algorithm="HS256")
+    token = jwt.encode({"sub": user_id, "ver": session_version, "iat": int(now.timestamp()), "exp": int(exp.timestamp())}, secret, algorithm="HS256")
     return token, exp
 
 
@@ -59,3 +59,15 @@ def decode_session_token(token: str, secret: str) -> str | None:
         return None
     sub = payload.get("sub")
     return sub if isinstance(sub, str) else None
+
+
+def decode_session_payload(token: str, secret: str) -> dict | None:
+    try:
+        payload = jwt.decode(token, secret, algorithms=["HS256"], options={"require": ["exp", "sub"]})
+    except jwt.PyJWTError:
+        return None
+    return payload if isinstance(payload.get("sub"), str) else None
+
+
+def hash_auth_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()

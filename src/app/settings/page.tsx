@@ -77,11 +77,14 @@ function SettingsContent() {
 
   useEffect(() => {
     if (!hydrated) return;
-    setFullName(state.user.fullName);
-    setFirstName(state.user.firstName);
-    setRoleOrFocus(state.user.roleOrFocus);
-    setCompanionName(state.user.companionName);
-    setGender(state.user.gender ?? "unspecified");
+    const frame = requestAnimationFrame(() => {
+      setFullName(state.user.fullName);
+      setFirstName(state.user.firstName);
+      setRoleOrFocus(state.user.roleOrFocus);
+      setCompanionName(state.user.companionName);
+      setGender(state.user.gender ?? "unspecified");
+    });
+    return () => cancelAnimationFrame(frame);
   }, [
     hydrated,
     state.user.fullName,

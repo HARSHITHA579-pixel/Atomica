@@ -281,3 +281,26 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Gentle primary-action pulse (Add habit). Reduced-motion block above disables it. */
+@keyframes atomica-soft-pulse {
+  0%, 100% { transform: translateY(0) scale(1); box-shadow: 0 0 0 0 rgba(160, 74, 94, 0.35); }
+  50% { transform: translateY(-1px) scale(1.02); box-shadow: 0 0 0 6px rgba(160, 74, 94, 0); }
+}
+.atomica-add-habit-pulse { animation: atomica-soft-pulse 2.6s ease-in-out infinite; }
+
+/* Aura immersive glow (burgundy / dusty rose, Atomica identity) */
+.aura-immersive { position: relative; isolation: isolate; }
+.aura-immersive::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(42rem 26rem at 50% 38%, rgba(168, 90, 110, 0.34), transparent 62%),
+    radial-gradient(30rem 20rem at 68% 62%, rgba(122, 46, 63, 0.30), transparent 65%),
+    radial-gradient(24rem 16rem at 30% 70%, rgba(201, 80, 90, 0.16), transparent 60%);
+}
+.dark .aura-immersive::before {
+  background:
+    radial-gradient(42rem 26rem at 50% 38%, rgba(190, 100, 122, 0.30), transparent 62%),
+    radial-gradient(30rem 20rem at 68% 62%, rgba(122, 46, 63, 0.42), transparent 65%),
+    radial-gradient(24rem 16rem at 30% 70%, rgba(233, 180, 184, 0.10), transparent 60%);
+}

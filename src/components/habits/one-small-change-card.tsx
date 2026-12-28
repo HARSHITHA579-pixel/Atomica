@@ -1,15 +1,17 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Check, Compass, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAtomica } from "@/context/atomica-context";
 import { getActiveImprovement } from "@/lib/atomica-service";
+import { TwoMinuteOnboarding } from "@/components/habits/habit-experience";
 
 export function OneSmallChangeCard() {
   const { state, respondToImprovement } = useAtomica();
   const active = getActiveImprovement(state.improvements);
+  const [twoMinuteOpen, setTwoMinuteOpen] = useState(false);
   const allDismissed = state.improvements.every((i) => i.status === "dismissed");
 
   return (
@@ -66,6 +68,13 @@ export function OneSmallChangeCard() {
           )}
         </div>
 
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          <Button type="button" onClick={() => setTwoMinuteOpen(true)} className="blush-pill-btn h-10 rounded-full px-5">
+            <Sparkles className="size-4 text-[#FF6B6B]" />
+            Start with the 2-minute version of one habit
+          </Button>
+        </div>
+        <TwoMinuteOnboarding open={twoMinuteOpen} onOpenChange={setTwoMinuteOpen} />
         {active && !allDismissed && (
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             {active.status === "accepted" ? (

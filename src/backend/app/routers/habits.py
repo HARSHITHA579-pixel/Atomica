@@ -9,6 +9,7 @@ from app.core.db import get_db
 from app.core.envelope import ApiError, respond
 from app.deps import client_tz, current_user, resolve_today
 from app.schemas import CreateHabitIn, ToggleIn, UpdateHabitIn
+from app.services.rewards import evaluate_reward, milestone_for, reward_dict
 from app.services.workspace import Workspace, maybe_streak_notification
 
 router = APIRouter(prefix="/v1/habits", tags=["habits"])
@@ -37,12 +38,26 @@ def history(request: Request, user: m.User = Depends(current_user), db: Session 
 
 @router.post("")
 def create_habit(body: CreateHabitIn, request: Request, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    classification = body.classification or ("negative" if body.kind == "reduce" else "positive")
+    kind = "reduce" if classification == "negative" else "positive"
     habit = m.Habit(user_id=user.id, title=body.title, cue=body.cue, identity_tag=body.identity_tag or "Consistent Mover",
-                    kind=body.kind, category=body.category, time_of_day=body.time_of_day, frequency=body.frequency,
+                    kind=kind, classification=classification, category=body.category, time_of_day=body.time_of_day, frequency=body.frequency,
                     target_label=body.target_label or f"{body.target_minutes} min", target_minutes=body.target_minutes)
     db.add(habit)
+    db.flush()
+    reward_payload = None
+    if body.reward_text and body.reward_text.strip():
+        target, label = milestone_for(body.frequency, kind)
+        reward = m.HabitReward(user_id=user.id, habit_id=habit.id, reward_text=body.reward_text.strip(),
+                               milestone_label=label, target_count=target, window_days=7,
+                               start_date_key=resolve_today(request, user))
+        db.add(reward)
+        db.flush()
+        reward_payload = reward_dict(reward, habit.title)
     db.commit()
-    return respond(request, _ws(request, db, user).habit_payload(habit), 201)
+    payload = _ws(request, db, user).habit_payload(habit)
+    payload["reward"] = reward_payload
+    return respond(request, payload, 201)
 
 
 @router.patch("/{habit_id}")
@@ -93,9 +108,39 @@ def toggle(habit_id: str, body: ToggleIn, request: Request, user: m.User = Depen
     if log is not None:
         from app.services import serializers as sz
         history_log = sz.history_dict(log, habit.title, habit.kind, ws.tz)
+    reward_payload = None
+    reward = db.scalar(select(m.HabitReward).where(m.HabitReward.habit_id == habit.id, m.HabitReward.user_id == user.id)
+                       .order_by(m.HabitReward.created_at.desc()))
+    if reward:
+        evaluate_reward(db, reward, date_key)
+        db.commit()
+        reward_payload = reward_dict(reward, habit.title)
     return respond(request, {
         "habit": ws.habit_payload(habit),
+        "reward": reward_payload,
         "historyLog": history_log,
         "updatedEnergy": {"score": score, "status": status_label},
         "updatedWeeklyPoint": ws.weekly_today(),
     })
+
+
+_NEGATIVE_HINTS = ("scroll", "social media", "smoking", "smoke", "alcohol", "junk", "procrastinat", "gaming", "binge", "late night phone", "doomscroll")
+_POSITIVE_HINTS = ("water", "meditat", "read", "exercise", "walk", "stretch", "sleep", "journal", "study", "practice", "yoga", "run", "vitamin", "sunlight")
+_NEUTRAL_HINTS = ("check messages", "check email", "commute", "shower", "brush", "make bed", "tidy", "laundry")
+
+
+def suggest_classification(title: str) -> str:
+    t = title.lower()
+    if any(h in t for h in _NEGATIVE_HINTS):
+        return "negative"
+    if any(h in t for h in _NEUTRAL_HINTS):
+        return "neutral"
+    if any(h in t for h in _POSITIVE_HINTS):
+        return "positive"
+    return "positive"
+
+
+@router.get("/classify")
+def classify(request: Request, title: str = "", user: m.User = Depends(current_user)):
+    return respond(request, {"title": title, "suggestedClassification": suggest_classification(title),
+                             "note": "Suggestion only - you can change it."})
