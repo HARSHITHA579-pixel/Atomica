@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck, LogOut, Menu, Settings, Sparkles } from "lucide-react";
+import { LogOut, Menu, Settings } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { cn } from "cn";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { useAtomica } from "@/context/atomica-context";
-import { formatLocalDisplayDate, getLocalGreeting } from "@/lib/date-utils";
+import { formatLocalDisplayDate, getLocalGreeting, msUntilNextLocalMidnight } from "@/lib/date-utils";
+import { NotificationCenter } from "@/components/notifications/notification-center";
 
 interface TopHeaderProps {
   onOpenMobileNav: () => void;
@@ -26,43 +25,38 @@ export function TopHeader({
   pageSubtitle,
   compact = false,
 }: TopHeaderProps) {
-  const { state, markNotificationsRead, signOut } = useAtomica();
+  const { state, signOut } = useAtomica();
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [dateInfo, setDateInfo] = useState<{
-    greeting: string;
-    formattedDate: string;
-  }>({
-    greeting: "Good afternoon",
-    formattedDate: "Thursday, December 10",
+  // Neutral until mounted (no stale hardcoded date), refreshed at midnight.
+  const [dateInfo, setDateInfo] = useState<{ greeting: string; formattedDate: string }>({
+    greeting: "Hello",
+    formattedDate: "",
   });
 
-  const panelRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
       const now = new Date();
       setDateInfo({
         greeting: getLocalGreeting(now),
         formattedDate: formatLocalDisplayDate(now),
       });
-    });
-    return () => cancelAnimationFrame(frame);
+      timer = setTimeout(update, msUntilNextLocalMidnight(now) + 500);
+    };
+    const frame = requestAnimationFrame(update);
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, []);
 
   useEffect(() => {
-    if (!notifOpen) return;
+    if (!profileOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
-      }
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setProfileOpen(false);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setNotifOpen(false); setProfileOpen(false); }
+      if (e.key === "Escape") setProfileOpen(false);
     };
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleEsc);
@@ -70,12 +64,7 @@ export function TopHeader({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEsc);
     };
-  }, [notifOpen, profileOpen]);
-
-  const unreadCount = useMemo(
-    () => state.notifications.filter((n) => n.unread).length,
-    [state.notifications]
-  );
+  }, [profileOpen]);
 
   return (
     <header className={compact ? "flex items-center justify-between gap-3 border-b border-border/60 px-4 py-2.5 sm:px-6 lg:hidden" : "flex flex-wrap items-start justify-between gap-4 pb-7"}>
@@ -116,81 +105,7 @@ export function TopHeader({
       {/* Actions: Theme Toggle + Notification Popover + Avatar */}
       <div className="flex items-center gap-2.5 self-center sm:self-start">
         <ThemeToggle variant="icon" />
-        <div ref={panelRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setNotifOpen((v) => !v)}
-            aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-            aria-expanded={notifOpen}
-            className="relative flex size-10 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Bell className="size-[18px]" />
-            {unreadCount > 0 && (
-              <span
-                aria-hidden="true"
-                className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary ring-2 ring-card"
-              />
-            )}
-          </button>
-
-          <AnimatePresence>
-            {notifOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                transition={{ duration: 0.16 }}
-                role="dialog"
-                aria-label="Notifications"
-                className="absolute right-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl"
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="size-4 text-primary" />
-                    <span className="text-sm font-semibold">Gentle nudges</span>
-                  </div>
-                  {unreadCount > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={markNotificationsRead}
-                      className="text-xs text-primary"
-                    >
-                      <CheckCheck className="size-3.5" />
-                      Mark read
-                    </Button>
-                  )}
-                </div>
-
-                <ul className="space-y-2">
-                  {state.notifications.map((n) => (
-                    <li
-                      key={n.id}
-                      className={cn(
-                        "rounded-xl border p-2.5 text-xs transition-colors",
-                        n.unread
-                          ? "border-primary/25 bg-primary/8"
-                          : "border-border/60 bg-muted/40"
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground">
-                          {n.title}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {n.timeAgo}
-                        </span>
-                      </div>
-                      <p className="mt-1 leading-relaxed text-muted-foreground">
-                        {n.body}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        <NotificationCenter />
 
         <div ref={profileRef} className="relative">
           <button

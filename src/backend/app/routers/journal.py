@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.core.db import get_db
 from app.core.envelope import ApiError, respond
-from app.deps import client_tz, current_user, resolve_today
+from app.deps import client_tz, current_user, resolve_date_key
 from app.schemas import CreateJournalIn
 from app.services import serializers as sz
 from app.services.workspace import Workspace, reflection_for
@@ -44,7 +44,7 @@ def list_entries(request: Request, dateKey: str | None = None, mood: str | None 
 
 @router.post("/entries")
 def create_entry(body: CreateJournalIn, request: Request, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    date_key = resolve_today(request, user, body.date_key)
+    date_key = resolve_date_key(request, user, body.date_key, body.timezone)
     ws = Workspace(db, user, client_tz(request, user), date_key)
     score, _ = ws.today_energy()
     tags = list(dict.fromkeys(t.strip() for t in body.tags if t.strip() and len(t.strip()) <= 32))[:8] or ["Daily Note"]

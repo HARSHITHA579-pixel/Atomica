@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -11,10 +11,7 @@ import {
   Coffee,
   Dumbbell,
   Info,
-  MoonStar,
   Sparkles,
-  Sun,
-  Sunrise,
   TrendingUp,
 } from "lucide-react";
 import {
@@ -36,7 +33,6 @@ import { getUserTimeZone } from "@/lib/date-utils";
 import { atomicaBackendClient } from "@/services/atomica-client";
 import type { EnergyContributor, EnergyHistoryPoint } from "@/types/atomica";
 
-type DayWindowFilter = "all" | "morning" | "afternoon" | "evening";
 type TrendRangeFilter = "7d" | "14d" | "30d";
 
 const CONTRIBUTOR_ICONS: Record<EnergyContributor["id"], React.ElementType> = {
@@ -45,12 +41,6 @@ const CONTRIBUTOR_ICONS: Record<EnergyContributor["id"], React.ElementType> = {
   exercise: Dumbbell,
   rest: Coffee,
 };
-
-const PHASE_ICONS = {
-  Morning: Sunrise,
-  Afternoon: Sun,
-  Evening: MoonStar,
-} as const;
 
 export default function EnergyPage() {
   return (
@@ -65,7 +55,6 @@ function EnergyContent() {
     useAtomica();
   const { energy } = state;
 
-  const [dayWindow, setDayWindow] = useState<DayWindowFilter>("all");
   const [trendRange, setTrendRange] = useState<TrendRangeFilter>("14d");
   const [savingEnergy, setSavingEnergy] = useState(false);
   const [energySaveMsg, setEnergySaveMsg] = useState<string | null>(null);
@@ -94,18 +83,7 @@ function EnergyContent() {
     };
   }, [trendRange, energy.score, handleUnauthorizedError]);
 
-  const filteredHourly = useMemo(() => {
-    if (dayWindow === "morning") {
-      return energy.hourly.filter((p) => ["6a", "8a", "10a", "12p"].includes(p.time));
-    }
-    if (dayWindow === "afternoon") {
-      return energy.hourly.filter((p) => ["12p", "2p", "4p", "6p"].includes(p.time));
-    }
-    if (dayWindow === "evening") {
-      return energy.hourly.filter((p) => ["6p", "8p", "10p"].includes(p.time));
-    }
-    return energy.hourly;
-  }, [energy.hourly, dayWindow]);
+  const filteredHourly = energy.hourly;
 
   const filteredHistory = historicalPoints;
 
@@ -181,31 +159,6 @@ function EnergyContent() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <div className="inline-flex rounded-full bg-muted p-0.5">
-                  {(
-                    [
-                      { id: "all", label: "Full day" },
-                      { id: "morning", label: "Morning" },
-                      { id: "afternoon", label: "Afternoon" },
-                      { id: "evening", label: "Evening" },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setDayWindow(tab.id)}
-                      className={cn(
-                        "rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
-                        dayWindow === tab.id
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
                 <div className="hidden items-center gap-3 text-[11px] text-muted-foreground sm:flex">
                   <span className="flex items-center gap-1.5">
                     <span className="h-0.5 w-3 bg-[#FF6B6B]" />
@@ -313,49 +266,6 @@ function EnergyContent() {
         </div>
       </motion.section>
 
-      {/* Morning, Afternoon & Evening Breakdown */}
-      <section aria-labelledby="day-phase-heading" className="space-y-3">
-        <h2
-          id="day-phase-heading"
-          className="text-sm font-semibold tracking-wide text-foreground uppercase"
-        >
-          Morning, Afternoon &amp; Evening Breakdown
-        </h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {energy.phases.map((phase) => {
-            const Icon = PHASE_ICONS[phase.phase];
-            return (
-              <div key={phase.phase} className="atomica-card p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex size-9 items-center justify-center rounded-full bg-primary/14 text-[#FF6B6B]">
-                      <Icon className="size-4" />
-                    </span>
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">
-                        {phase.phase}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {phase.window}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-xl font-bold text-foreground tabular-nums">
-                    {phase.score}
-                  </span>
-                </div>
-                <div className="mt-3 inline-flex rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
-                  {phase.status}
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  {phase.note}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
       {/* 4 Core Contributions (Sleep, Workload, Physical Activity, Rest & Recovery) + Interactive Simulator */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section
@@ -369,7 +279,7 @@ function EnergyContent() {
             Core Energy Contributions
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Adjust sliders to preview, then save today&apos;s inputs. Your score, phases and history are calculated from the saved values — an explainable estimate, not a medical measurement.
+            Adjust sliders to preview, then save today&apos;s inputs. Your score and history are calculated from the saved values — an explainable estimate, not a medical measurement.
           </p>
 
           <div className="mt-5 space-y-5">

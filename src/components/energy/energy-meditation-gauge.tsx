@@ -47,7 +47,7 @@ void main() {
   float softGlow = exp(-distSq * scale * 2.2);
 
   vec3 shadowCol = vec3(0.18, 0.11, 0.18);
-  vec3 energyBounce = mix(vec3(0.62, 0.24, 0.32), vec3(0.91, 0.62, 0.66), uFill);  // burgundy -> dusty rose with score
+  vec3 energyBounce = mix(vec3(0.05, 0.22, 0.75), vec3(0.20, 0.72, 1.0), uFill);  // deep blue -> bright sky with score
   vec3 col = mix(shadowCol, energyBounce, 0.35 + 0.55 * uFill);
   float alpha = softGlow * (0.10 + 0.34 * uFill);  // subdued when low, brighter glow when high
   gl_FragColor = vec4(col * alpha, alpha);
@@ -213,19 +213,23 @@ void main() {
                    smoothstep(0.015, 0.06, uFill) *
                    smoothstep(0.995, 0.94, uFill);
 
-  // Coral (#FF6B6B) -> Rose (#DC6D86) -> Soft Lavender (#9B9BCC) upward energy flow
+  // Shiny blue energy fill: deep royal blue at the base rising to bright
+  // sky/cyan at the surface — clearly distinct from the muted glass above.
   float hNorm = clamp((vLocalPos.y - uMinY) / max(uMaxY - uMinY, 0.001), 0.0, 1.0);
-  vec3 coral = vec3(1.0, 0.42, 0.42);
-  vec3 rose = vec3(0.87, 0.44, 0.54);
-  vec3 lavender = vec3(0.608, 0.608, 0.80);
+  vec3 deepBlue = vec3(0.04, 0.24, 0.85);
+  vec3 brightBlue = vec3(0.08, 0.52, 1.0);
+  vec3 skyCyan = vec3(0.35, 0.85, 1.0);
 
-  vec3 energyGrad = mix(coral, rose, smoothstep(0.0, 0.5, hNorm));
-  energyGrad = mix(energyGrad, lavender, smoothstep(0.45, 1.0, hNorm));
+  vec3 energyGrad = mix(deepBlue, brightBlue, smoothstep(0.0, 0.55, hNorm));
+  energyGrad = mix(energyGrad, skyCyan, smoothstep(0.5, 1.0, hNorm));
+  // Sparkly specular flecks inside the filled portion only.
+  float sparkle = pow(max(0.0, sin(vLocalPos.x * 90.0 + uTime * 1.7) *
+                             sin(vLocalPos.y * 110.0 - uTime * 2.3)), 6.0);
 
   // Gentle flowing vertical pulse through the filled body
   float flowShimmer = 0.07 * sin(vLocalPos.y * 28.0 - uTime * 2.6);
-  float coreRadiance = (0.52 + 0.55 * uFill) + 0.38 * pow(ndv, 1.2) + 0.22 * diff1 + flowShimmer;
-  vec3 filledCol = energyGrad * coreRadiance;
+  float coreRadiance = (0.72 + 0.62 * uFill) + 0.42 * pow(ndv, 1.2) + 0.26 * diff1 + flowShimmer;
+  vec3 filledCol = energyGrad * coreRadiance + vec3(0.75, 0.92, 1.0) * sparkle * 0.55;
 
   // Keep T-shirt, shorts/pants, hair & facial features clearly distinct inside the glowing energy fill
   filledCol = mix(filledCol, mix(filledCol, vec3(1.0, 0.96, 0.98), 0.36), mShirt);
@@ -235,13 +239,15 @@ void main() {
   filledCol = mix(filledCol, featureGlass, mFeature * 0.75);
 
   // Subtle upward bounce light from the energy meniscus onto empty upper glass
-  float bounceUp = clamp(1.0 - (vLocalPos.y - fillY) * 3.4, 0.0, 1.0) * uFill * 0.28;
-  vec3 unfilledCol = baseGlass + energyGrad * bounceUp;
+  float bounceUp = clamp(1.0 - (vLocalPos.y - fillY) * 3.4, 0.0, 1.0) * uFill * 0.16;
+  float glassLuma = dot(baseGlass, vec3(0.299, 0.587, 0.114));
+  vec3 mutedGlass = mix(baseGlass, vec3(glassLuma), 0.62) * 0.72;
+  vec3 unfilledCol = mutedGlass + energyGrad * bounceUp;
 
   vec3 surfaceCol = mix(unfilledCol, filledCol, fillFactor);
 
   // Add meniscus glow horizon line
-  surfaceCol += vec3(1.0, 0.96, 0.98) * meniscus * 0.75;
+  surfaceCol += vec3(0.72, 0.92, 1.0) * meniscus * 1.05;
 
   // Add realistic glass Fresnel rim, HDR studio reflections, and crisp specular highlights
   vec3 rimTint = mix(vec3(1.0, 0.96, 0.98), vec3(0.84, 0.85, 1.0), 0.45);
@@ -593,9 +599,9 @@ export function EnergyMeditationGauge({
                 x2="0%"
                 y2="0%"
               >
-                <stop offset="0%" stopColor="#FF6B6B" />
-                <stop offset="55%" stopColor="#C87983" />
-                <stop offset="100%" stopColor="#9B9BCC" />
+                <stop offset="0%" stopColor="#0b3fc0" />
+                <stop offset="55%" stopColor="#1e7bff" />
+                <stop offset="100%" stopColor="#6fd6ff" />
               </linearGradient>
               <clipPath id={fallbackClipId}>
                 <path d="M90 16c10 0 17 8 17 18s-7 18-17 18-17-8-17-18 7-18 17-18zm0 41c14 0 23 9 27 25l14 34c4 9 11 16 14 23 3 7-3 15-12 15H47c-9 0-15-8-12-15 3-7 10-14 14-23l14-34c4-16 13-25 27-25z" />
@@ -605,8 +611,8 @@ export function EnergyMeditationGauge({
               d="M90 16c10 0 17 8 17 18s-7 18-17 18-17-8-17-18 7-18 17-18zm0 41c14 0 23 9 27 25l14 34c4 9 11 16 14 23 3 7-3 15-12 15H47c-9 0-15-8-12-15 3-7 10-14 14-23l14-34c4-16 13-25 27-25z"
               fill={
                 isBlushHero
-                  ? "rgba(255,253,252,0.28)"
-                  : "rgba(155,155,204,0.22)"
+                  ? "rgba(43,33,41,0.30)"
+                  : "rgba(43,33,41,0.20)"
               }
               stroke="rgba(255,253,252,0.75)"
               strokeWidth="2"
@@ -632,6 +638,23 @@ export function EnergyMeditationGauge({
           )}
         >
           {clampedScore}% Energy
+        </div>
+
+        <div
+          role="progressbar"
+          aria-valuenow={clampedScore}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`Energy fill ${clampedScore} percent`}
+          className={cn(
+            "mt-2.5 h-2.5 w-44 overflow-hidden rounded-full ring-1",
+            isBlushHero ? "bg-black/30 ring-white/35" : "bg-muted ring-border"
+          )}
+        >
+          <div
+            className="energy-fill-bar h-full rounded-full"
+            style={{ width: `${clampedScore}%` }}
+          />
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">

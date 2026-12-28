@@ -6,12 +6,16 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight, Check, CheckCircle2, Clock3, Flame } from "lucide-react";
 import { cn } from "cn";
 import { useAtomica } from "@/context/atomica-context";
+import {
+  CompletionCelebration, type CompletionCelebrationData,
+} from "@/components/habits/habit-celebration";
 
 type HabitFilter = "all" | "pending" | "completed";
 
 export function DailyHabitsCard() {
   const { state, toggleHabit } = useAtomica();
   const [filter, setFilter] = useState<HabitFilter>("all");
+  const [completion, setCompletion] = useState<CompletionCelebrationData | null>(null);
 
   const stats = useMemo(() => {
     const total = state.habits.length;
@@ -140,7 +144,19 @@ export function DailyHabitsCard() {
                 >
                   <button
                     type="button"
-                    onClick={() => toggleHabit(habit.id)}
+                    onClick={() => {
+                      const completing = !habit.completed;
+                      toggleHabit(habit.id);
+                      if (completing) {
+                        const completed = stats.completed + 1;
+                        setCompletion({
+                          habitTitle: habit.title,
+                          fromPct: stats.consistency,
+                          toPct: stats.total ? Math.round((completed / stats.total) * 100) : 100,
+                          completed, total: stats.total, key: Date.now(),
+                        });
+                      }
+                    }}
                     aria-pressed={habit.completed}
                     className={cn(
                       "group flex w-full items-center gap-3.5 rounded-[20px] border p-3.5 text-left transition-all",
@@ -218,6 +234,7 @@ export function DailyHabitsCard() {
           )}
         </ul>
       </div>
+      <CompletionCelebration data={completion} onDone={() => setCompletion(null)} />
     </motion.section>
   );
 }

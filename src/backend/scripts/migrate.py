@@ -1,19 +1,18 @@
-"""Safely initialize or migrate an Atomica database.
+"""Safely initialize or migrate an Atomica database (head = 0003).
 
 Handles, in order:
   * fresh database                     -> alembic upgrade head
-  * database with an alembic revision  -> alembic upgrade head (idempotent at head)
+  * database with an alembic revision  -> alembic upgrade head (idempotent at head;
+                                          covers stamped 0001 and 0002 databases)
   * create_all database at head schema -> stamp head (no data touched)
-  * pre-0002 create_all database (0001 tables/columns, no revision)
-                                       -> stamp 0001_initial, upgrade to head
-  * hybrid: new code already ran init_db()/create_all on a pre-0002 database,
-    so the 0002 tables exist but the 0002 columns on users/habits/
-    energy_overrides do not (create_all never alters existing tables)
-                                       -> drop the still-empty 0002 tables, then
-                                          stamp 0001_initial and upgrade; if a
-                                          0002 table already holds rows, apply
-                                          only the missing 0002 columns and
-                                          stamp head, preserving those rows
+  * exact 0001 schema, no revision     -> stamp 0001_initial, upgrade to head
+  * exact 0002 schema, no revision     -> stamp 0002_enhancements, upgrade to head
+  * hybrid: new code already ran init_db()/create_all on an older database,
+    so newer tables exist but columns added to pre-existing tables do not
+    (create_all never alters existing tables) -> add only the missing
+    columns, create only the missing tables, stamp head, preserving rows.
+    Recognised only when every present table exactly matches a known
+    historical version (0001 / 0002 / head) of that table.
 Anything else is a genuinely partial/unknown schema and is refused untouched.
 """
 
@@ -37,7 +36,6 @@ HEAD_COLUMNS = {
 
 # Exact 0001_initial schema (tables and columns), for recognising a
 # pre-enhancement create_all database that has no alembic revision.
-BASELINE_REVISION = "0001_initial"
 BASELINE_COLUMNS = {
     "users": {
         "id", "email", "password_hash", "first_name", "full_name", "gender",
@@ -74,11 +72,34 @@ BASELINE_COLUMNS = {
     "energy_overrides": {"id", "user_id", "date_key", "scores"},
 }
 BASELINE_TABLES = set(BASELINE_COLUMNS)
+BASELINE_REVISION = "0001_initial"
+REV_0002 = "0002_enhancements"
+
+# Tables/columns added by 0003; everything else at head minus these is 0002.
+TABLES_0003 = {"conversations", "conversation_messages", "pending_actions",
+               "feedback", "memory_entries", "notification_preferences",
+               "push_subscriptions"}
+COLUMNS_0003 = {"todo_items": {"cancelled"},
+                "notifications": {"category", "dedupe_key", "read_at"}}
+SCHEMA_0002 = {name: cols - COLUMNS_0003.get(name, set())
+               for name, cols in HEAD_COLUMNS.items() if name not in TABLES_0003}
 NEW_TABLES = EXPECTED_TABLES - BASELINE_TABLES
 
-# Columns 0002 adds to pre-existing tables. Used only for the hybrid case
-# where the 0002 tables already exist (and may hold rows): applying just
-# these columns is exactly the rest of the 0002 upgrade.
+# Every historical column-set each table may legitimately have in a
+# no-revision database. A hybrid is completable iff each present table
+# matches one of these exactly and all baseline tables are present.
+KNOWN_VERSIONS: dict[str, list[set[str]]] = {}
+for _name in EXPECTED_TABLES:
+    _versions = []
+    if _name in BASELINE_COLUMNS:
+        _versions.append(BASELINE_COLUMNS[_name])
+    if _name in SCHEMA_0002:
+        _versions.append(SCHEMA_0002[_name])
+    _versions.append(HEAD_COLUMNS[_name])
+    KNOWN_VERSIONS[_name] = _versions
+
+# Columns added to pre-existing tables by 0002/0003, with safe server
+# defaults for backfilling existing rows in the hybrid case.
 NEW_COLUMNS = {
     "users": [
         # server_default true grandfathers existing users as verified.
@@ -92,6 +113,14 @@ NEW_COLUMNS = {
     "energy_overrides": [
         Column("computed_score", Integer, nullable=True),
         Column("updated_at", DateTime(timezone=True), nullable=True),
+    ],
+    "todo_items": [
+        Column("cancelled", Boolean, nullable=False, server_default=text("false")),
+    ],
+    "notifications": [
+        Column("category", String(16), nullable=True),
+        Column("dedupe_key", String(120), nullable=True),
+        Column("read_at", DateTime(timezone=True), nullable=True),
     ],
 }
 
@@ -122,30 +151,37 @@ def _matches(schema: dict[str, set[str]], expected: dict[str, set[str]]) -> bool
 
 
 def _is_hybrid(schema: dict[str, set[str]]) -> bool:
-    """All head tables present, old tables still at 0001 columns, new tables
-    at head columns: the state create_all leaves on a pre-0002 database."""
-    if set(schema) != EXPECTED_TABLES:
+    """All baseline tables present, no unknown tables, and every present
+    table exactly at a known historical version of itself. This covers
+    create_all-on-0001, create_all-on-0002, and the older 0002-only hybrid,
+    while still refusing genuinely partial schemas."""
+    if not BASELINE_TABLES <= set(schema) or not set(schema) <= EXPECTED_TABLES:
         return False
-    return all(schema[name] == cols for name, cols in BASELINE_COLUMNS.items()) and all(
-        schema[name] == HEAD_COLUMNS[name] for name in NEW_TABLES
-    )
+    return all(schema[name] in KNOWN_VERSIONS[name] for name in schema)
 
 
-def _apply_missing_columns(conn) -> None:
-    """Apply only the 0002 column additions (hybrid case with rows to keep)."""
+def _complete_hybrid(conn, schema: dict[str, set[str]]) -> None:
+    """Add only missing columns (with backfill defaults) and create only
+    missing tables, preserving every existing row."""
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
     ops = Operations(MigrationContext.configure(conn))
     for table, columns in NEW_COLUMNS.items():
         for column in columns:
-            ops.add_column(table, column)
-    # New signups must default to unverified (mirrors 0002; no-op on SQLite).
-    try:
-        ops.alter_column("users", "email_verified", server_default=text("false"))
-    except Exception:
-        pass
-    conn.execute(text("UPDATE habits SET classification='negative' WHERE kind='reduce'"))
+            if column.name not in schema.get(table, set()):
+                ops.add_column(table, column)
+    if "email_verified" not in schema.get("users", set()):
+        # New signups must default to unverified (mirrors 0002; no-op on SQLite).
+        try:
+            ops.alter_column("users", "email_verified", server_default=text("false"))
+        except Exception:
+            pass
+    if "classification" not in schema.get("habits", set()):
+        conn.execute(text("UPDATE habits SET classification='negative' WHERE kind='reduce'"))
+    missing = [Base.metadata.tables[name] for name in sorted(EXPECTED_TABLES - set(schema))]
+    if missing:
+        Base.metadata.create_all(bind=conn, tables=missing, checkfirst=True)
 
 
 def main() -> None:
@@ -165,29 +201,17 @@ def main() -> None:
         command.stamp(config, "head")
         return
     if _matches(schema, BASELINE_COLUMNS):
-        # Pre-0002 create_all database: it is exactly the 0001 baseline.
         command.stamp(config, BASELINE_REVISION)
+        command.upgrade(config, "head")
+        return
+    if _matches(schema, SCHEMA_0002):
+        command.stamp(config, REV_0002)
         command.upgrade(config, "head")
         return
     if _is_hybrid(schema):
         with engine.begin() as conn:
-            nonempty = [
-                name
-                for name in sorted(NEW_TABLES)
-                if conn.execute(text(f'SELECT COUNT(*) FROM "{name}"')).scalar()
-            ]
-            if nonempty:
-                _apply_missing_columns(conn)
-        if nonempty:
-            command.stamp(config, "head")
-        else:
-            # 0002 tables exist but are empty: drop them so the real 0002
-            # upgrade can create them, then upgrade from the 0001 baseline.
-            with engine.begin() as conn:
-                for name in sorted(NEW_TABLES):
-                    conn.execute(text(f'DROP TABLE IF EXISTS "{name}"'))
-            command.stamp(config, BASELINE_REVISION)
-            command.upgrade(config, "head")
+            _complete_hybrid(conn, schema)
+        command.stamp(config, "head")
         return
     raise RuntimeError(
         "Partial or unknown existing Atomica schema detected; "

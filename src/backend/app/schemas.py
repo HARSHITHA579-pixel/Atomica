@@ -165,6 +165,8 @@ class RoutineToggleIn(In):
 class TodoIn(In):
     title: str = Field(min_length=1, max_length=200)
     progress: int = Field(default=0, ge=0, le=100)
+    status: Literal["pending", "partial", "completed", "cancelled"] | None = None
+    cancelled: bool | None = None
     priority: Literal["low", "medium", "high"] = "medium"
     due_date_key: str | None = Field(default=None, pattern=DATE_KEY)
     due_time: str | None = Field(default=None, pattern=TIME_24H)
@@ -173,6 +175,8 @@ class TodoIn(In):
 class TodoPatchIn(In):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     progress: int | None = Field(default=None, ge=0, le=100)
+    status: Literal["pending", "partial", "completed", "cancelled"] | None = None
+    cancelled: bool | None = None
     priority: Literal["low", "medium", "high"] | None = None
     due_date_key: str | None = Field(default=None, pattern=DATE_KEY)
     due_time: str | None = Field(default=None, pattern=TIME_24H)
@@ -187,3 +191,39 @@ class PreferencesIn(In):
 class RewardIn(In):
     habit_id: str = Field(min_length=1, max_length=32)
     reward_text: str = Field(min_length=1, max_length=200)
+
+
+class ConversationIn(In):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+
+
+class ConversationPatchIn(In):
+    title: str = Field(min_length=1, max_length=160)
+
+
+class ConversationMessageIn(In):
+    content: str = Field(min_length=1, max_length=2000)
+    timezone: str | None = Field(default=None, max_length=64)
+    date_key: str | None = Field(default=None, pattern=DATE_KEY)
+
+
+class FeedbackIn(In):
+    target_type: Literal["message", "glance"]
+    target_id: str | None = Field(default=None, max_length=64)
+    rating: Literal["up", "down"]
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class NotificationPreferencesIn(In):
+    habits: bool | None = None
+    todos: bool | None = None
+    goals: bool | None = None
+    gentle: bool | None = None
+    quiet_start: str | None = Field(default=None, pattern=TIME_24H)
+    quiet_end: str | None = Field(default=None, pattern=TIME_24H)
+    browser_push: bool | None = None
+
+
+class PushSubscriptionIn(In):
+    endpoint: str = Field(min_length=1, max_length=1000)
+    keys: dict = Field(default_factory=dict)

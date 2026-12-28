@@ -15,6 +15,7 @@ import { EMPTY_ATOMICA_STATE } from "@/lib/empty-state";
 import {
   getCurrentLocalDateKey,
   getUserTimeZone,
+  msUntilNextLocalMidnight,
 } from "@/lib/date-utils";
 import { AtomicaApiError, normalizeUnknownError } from "@/services/api-client";
 import { enhancementsApi } from "@/lib/enhancements-api";
@@ -53,6 +54,8 @@ interface AtomicaContextValue {
   retrySessionCheck: () => void;
   handleUnauthorizedError: (err: unknown) => boolean;
   completeAuthBootstrap: () => Promise<void>;
+  /** Refetch workspace state immediately (e.g. after Aura actions). */
+  refreshAppState: (refresh?: string[]) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   themePreference: ThemePreference;
@@ -172,6 +175,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   const lastRetryRef = useRef<(() => Promise<void>) | null>(null);
   const lastCompanionTextRef = useRef<string | null>(null);
   const pendingHabitCreatesRef = useRef<Set<string>>(new Set());
+  const bootstrapDateKeyRef = useRef<string>("");
 
   useEffect(() => {
     stateRef.current = state;
@@ -209,9 +213,10 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   );
 
   const runBootstrap = useCallback(async () => {
+    bootstrapDateKeyRef.current = getCurrentLocalDateKey();
     const res = await atomicaBackendClient.workspace.bootstrap({
       timezone: getUserTimeZone(),
-      dateKey: getCurrentLocalDateKey(),
+      dateKey: bootstrapDateKeyRef.current,
     });
     if (res.ok && res.data) {
       setState(res.data);
@@ -238,6 +243,50 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       setSyncCount((c) => Math.max(0, c - 1));
     }
   }, [handleUnauthorizedError, runBootstrap]);
+
+  const refreshAppState = useCallback(
+    async (_refresh?: string[]) => {
+      // Full bootstrap refetch: habits, energy, journal, insights and
+      // notifications all reflect Aura's actions immediately. Pages with
+      // their own data (productivity, notification center) also listen
+      // for the "atomica:refresh" event dispatched by the caller.
+      void _refresh;
+      try {
+        await runBootstrap();
+      } catch (err) {
+        if (!handleUnauthorizedError(err)) {
+          const normalized = normalizeUnknownError(err);
+          setApiError(normalized.message);
+          setApiErrorRetryable(normalized.retryable);
+        }
+      }
+    },
+    [handleUnauthorizedError, runBootstrap]
+  );
+
+  // Date rollover: a tab left open past midnight must not keep acting on
+  // yesterday's "today" state (stale dateKey source). Re-bootstrap when
+  // the local date changes, on a midnight timer and on refocus.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      if (getCurrentLocalDateKey() !== bootstrapDateKeyRef.current) {
+        void refreshAppState();
+      }
+      timer = setTimeout(check, msUntilNextLocalMidnight() + 500);
+    };
+    timer = setTimeout(check, msUntilNextLocalMidnight() + 500);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [refreshAppState]);
 
   const runSessionCheckAndBootstrap = useCallback(
     async (isMounted: () => boolean = () => true) => {
@@ -756,6 +805,8 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
   const refreshDailySummary = useCallback(
     async (dateKey?: string): Promise<JournalDailySummaryResponse | null> => {
       const timezone = getUserTimeZone();
+      // Historical dateKeys are accepted by the backend (fixed); the
+      // body timezone is honored server-side.
       const res = await runSyncedMutation(() =>
         atomicaBackendClient.ai.generateDailySummary({
           dateKey,
@@ -1068,6 +1119,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       retrySessionCheck,
       handleUnauthorizedError,
       completeAuthBootstrap,
+      refreshAppState,
       signOut,
       deleteAccount,
       themePreference,
@@ -1110,6 +1162,7 @@ export function AtomicaProvider({ children }: { children: React.ReactNode }) {
       retrySessionCheck,
       handleUnauthorizedError,
       completeAuthBootstrap,
+      refreshAppState,
       signOut,
       deleteAccount,
       themePreference,

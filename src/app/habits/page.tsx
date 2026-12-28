@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useState, type SubmitEvent } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useState, type SubmitEvent } from "react";
 import { motion } from "framer-motion";
 import {
   Check,
@@ -39,6 +39,11 @@ import { useAtomica } from "@/context/atomica-context";
 import type { Habit, HabitClassification, HabitFrequency, HabitKind, TimeOfDayBucket } from "@/types/atomica";
 import { RewardCelebrationDialog, RewardHistory } from "@/components/habits/habit-experience";
 import { enhancementsApi, suggestClassificationLocal } from "@/lib/enhancements-api";
+import { AnchoredCoachmark } from "@/components/habits/anchored-coachmark";
+import {
+  CompletionCelebration, CreationCelebration, HabitProgressBar,
+  type CompletionCelebrationData,
+} from "@/components/habits/habit-celebration";
 
 const TOUR: Record<string, string> = {
   name: "Enter the habit you want to build or reduce. Start with something specific and easy to recognize.",
@@ -47,11 +52,9 @@ const TOUR: Record<string, string> = {
   frequency: "Choose a frequency that feels easy to maintain. Starting small is better than choosing an ambitious routine you cannot sustain.",
   time: "Choose a time that naturally fits your schedule. If it doesn't work, experiment and adjust it. The goal is to discover what works for you.",
   area: "Choose the area this habit supports, such as vitality, focus, mindfulness or recovery. This helps Atomica understand your priorities.",
+  identity: "Every completion is a vote for the person you want to become. Name that identity — e.g. Mindful Builder — and Aura will remind you who each tick is for.",
+  classification: "Positive habits build you up, negative ones are drains to reduce, and neutral habits are tracked without affecting your growth or energy score. Aura suggests one from the name; change it if it does not fit.",
 };
-function TourNote({ show, text }: { show: boolean; text: string }) {
-  if (!show) return null;
-  return <p className="rounded-xl border border-primary/25 bg-primary/8 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">{text}</p>;
-}
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const FREQUENCIES: HabitFrequency[] = [
@@ -76,8 +79,24 @@ function HabitsContent() {
   const [kindFilter, setKindFilter] = useState<"all" | HabitKind | "neutral">("all");
   const [classification, setClassification] = useState<HabitClassification>("positive");
   const [classificationTouched, setClassificationTouched] = useState(false);
-  const [showTour, setShowTour] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideStep, setGuideStep] = useState(0);
   const [celebration, setCelebration] = useState<{ id: string; title: string } | null>(null);
+  const [completion, setCompletion] = useState<CompletionCelebrationData | null>(null);
+  const [creationNote, setCreationNote] = useState<{
+    title: string;
+    before: { completed: number; total: number; pct: number };
+    after: { completed: number; total: number; pct: number };
+    rewardId: string | null;
+  } | null>(null);
+  const [progressBarEl, setProgressBarEl] = useState<HTMLDivElement | null>(null);
+  const [fieldEls, setFieldEls] = useState<Record<string, HTMLElement | null>>({});
+  const setFieldRef = useCallback(
+    (key: string) => (el: HTMLElement | null) => {
+      setFieldEls((prev) => (prev[key] === el ? prev : { ...prev, [key]: el }));
+    },
+    []
+  );
   const [createOpen, setCreateOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
 
@@ -120,15 +139,49 @@ function HabitsContent() {
     if (!createOpen) return;
     let active = true;
     enhancementsApi.getPreferences()
-      .then((r) => { if (active && r.data && !r.data.createHabitTourCompleted) setShowTour(true); })
+      .then((r) => {
+        if (active && r.data && !r.data.createHabitTourCompleted) {
+          setGuideStep(0);
+          setGuideOpen(true);
+        }
+      })
       .catch(() => undefined);
     return () => { active = false; };
   }, [createOpen]);
 
-  const finishTour = () => {
-    setShowTour(false);
+  const finishTour = useCallback(() => {
+    setGuideOpen(false);
     enhancementsApi.patchPreferences({ createHabitTourCompleted: true }).catch(() => undefined);
+  }, []);
+
+  const GUIDE_STEPS = [
+    { key: "classification", label: "Classification", text: TOUR.classification },
+    { key: "name", label: "Habit name", text: TOUR.name },
+    { key: "cue", label: "Cue / habit stack", text: TOUR.cue },
+    { key: "target", label: "Target", text: TOUR.target },
+    { key: "identity", label: "Identity vote", text: TOUR.identity },
+    { key: "frequency", label: "Frequency", text: TOUR.frequency },
+    { key: "time", label: "Time of day", text: TOUR.time },
+    { key: "area", label: "Area", text: TOUR.area },
+  ] as const;
+
+  const goToGuideStep = (step: number) => {
+    const clamped = Math.max(0, Math.min(GUIDE_STEPS.length - 1, step));
+    setGuideStep(clamped);
+    const el = fieldEls[GUIDE_STEPS[clamped].key];
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const focusable = el?.querySelector<HTMLElement>("input, button");
+    focusable?.focus({ preventScroll: true });
   };
+
+  /** Typing/focusing a field moves the guide highlight to that field. */
+  const guideFocusProps = (key: string) => ({
+    onFocus: () => {
+      if (!guideOpen) return;
+      const idx = GUIDE_STEPS.findIndex((g) => g.key === key);
+      if (idx >= 0 && idx !== guideStep) setGuideStep(idx);
+    },
+  });
 
   const stats = useMemo(() => {
     const active = state.habits.filter((h) => (h.classification ?? (h.kind === "reduce" ? "negative" : "positive")) !== "neutral");
@@ -147,6 +200,7 @@ function HabitsContent() {
     if (!title.trim() || !cue.trim()) return;
     const parsedMinutes = parseInt(targetLabel, 10);
     const createdTitle = title.trim();
+    const before = { completed: stats.completed, total: stats.total, pct: stats.pct };
     const saved = await addHabit({
       kind: classification === "negative" ? "reduce" : "positive",
       classification,
@@ -164,7 +218,35 @@ function HabitsContent() {
     setClassificationTouched(false);
     finishTour();
     setCreateOpen(false);
-    if (saved) setCelebration({ id: saved.id, title: createdTitle });
+    if (saved) {
+      const countsTowardProgress = classification !== "neutral";
+      const afterTotal = countsTowardProgress ? before.total + 1 : before.total;
+      const after = {
+        completed: before.completed,
+        total: afterTotal,
+        pct: Math.round((before.completed / Math.max(1, afterTotal)) * 100),
+      };
+      // Creation celebration points at the progress bar first; the
+      // reward dialog follows when it is dismissed.
+      setCreationNote({ title: createdTitle, before, after, rewardId: saved.id });
+    }
+  };
+
+  const handleToggleHabit = (habit: Habit) => {
+    const completing = !habit.completed;
+    toggleHabit(habit.id);
+    if (completing) {
+      const counts = classificationOf(habit) !== "neutral";
+      const completed = stats.completed + (counts ? 1 : 0);
+      setCompletion({
+        habitTitle: habit.title,
+        fromPct: stats.pct,
+        toPct: Math.round((completed / Math.max(1, stats.total)) * 100),
+        completed,
+        total: stats.total,
+        key: Date.now(),
+      });
+    }
   };
 
   const openEditDialog = (habit: Habit) => {
@@ -241,7 +323,7 @@ function HabitsContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => toggleHabit(habit.id)}
+                  onClick={() => handleToggleHabit(habit)}
                   aria-pressed={habit.completed}
                   aria-label={`Mark ${habit.title} as ${habit.completed ? "incomplete" : "complete"}`}
                   className={cn(
@@ -306,7 +388,7 @@ function HabitsContent() {
                 Keep your active set calm and sustainable
               </p>
             </div>
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <Dialog open={createOpen} onOpenChange={(v) => { setCreateOpen(v); if (!v) setGuideOpen(false); }}>
               <DialogTrigger
                 render={
                   <Button className="atomica-add-habit-pulse h-9 rounded-full px-4 text-xs shadow-xs">
@@ -347,7 +429,7 @@ function HabitsContent() {
                     ))}
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div ref={setFieldRef("classification")} {...guideFocusProps("classification")} className="space-y-1.5">
                     <span className="text-xs font-medium">Classification</span>
                     <div className="grid grid-cols-3 gap-2">
                       {([
@@ -368,11 +450,10 @@ function HabitsContent() {
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div ref={setFieldRef("name")} {...guideFocusProps("name")} className="space-y-1.5">
                     <label htmlFor={titleId} className="text-xs font-medium">
                       Habit name
                     </label>
-                    <TourNote show={showTour} text={TOUR.name} />
                     <Input
                       id={titleId}
                       required
@@ -393,13 +474,12 @@ function HabitsContent() {
                     />
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div ref={setFieldRef("cue")} {...guideFocusProps("cue")} className="space-y-1.5">
                     <label htmlFor={cueId} className="text-xs font-medium">
                       {kind === "positive"
                         ? "Cue / Habit stack"
                         : "Friction / Replacement cue"}
                     </label>
-                    <TourNote show={showTour} text={TOUR.cue} />
                     <Input
                       id={cueId}
                       required
@@ -414,11 +494,10 @@ function HabitsContent() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
+                    <div ref={setFieldRef("target")} {...guideFocusProps("target")} className="space-y-1.5">
                       <label htmlFor={targetId} className="text-xs font-medium">
                         Target
                       </label>
-                      <TourNote show={showTour} text={TOUR.target} />
                       <Input
                         id={targetId}
                         value={targetLabel}
@@ -426,7 +505,7 @@ function HabitsContent() {
                         placeholder="e.g., 10 min or 0 cups"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div ref={setFieldRef("identity")} {...guideFocusProps("identity")} className="space-y-1.5">
                       <label htmlFor={identityId} className="text-xs font-medium">
                         Identity vote
                       </label>
@@ -438,9 +517,8 @@ function HabitsContent() {
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div ref={setFieldRef("frequency")} {...guideFocusProps("frequency")} className="space-y-1.5">
                     <span className="text-xs font-medium">Frequency</span>
-                    <TourNote show={showTour} text={TOUR.frequency} />
                     <div className="flex flex-wrap gap-1.5">
                       {FREQUENCIES.map((f) => (
                         <button
@@ -461,9 +539,8 @@ function HabitsContent() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
+                    <div ref={setFieldRef("time")} {...guideFocusProps("time")} className="space-y-1.5">
                       <span className="text-xs font-medium">Time of day</span>
-                      <TourNote show={showTour} text={TOUR.time} />
                       <div className="flex flex-wrap gap-1">
                         {(["morning", "afternoon", "evening"] as const).map(
                           (t) => (
@@ -485,9 +562,8 @@ function HabitsContent() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div ref={setFieldRef("area")} {...guideFocusProps("area")} className="space-y-1.5">
                       <span className="text-xs font-medium">Area</span>
-                      <TourNote show={showTour} text={TOUR.area} />
                       <div className="flex flex-wrap gap-1">
                         {(
                           ["vitality", "focus", "mindfulness", "recovery"] as const
@@ -510,7 +586,8 @@ function HabitsContent() {
                     </div>
                   </div>
 
-                  <button type="button" onClick={() => setShowTour((v) => !v)}
+                  <button type="button" aria-expanded={guideOpen}
+                    onClick={() => { if (guideOpen) finishTour(); else { setGuideStep(0); setGuideOpen(true); } }}
                     className="text-xs font-semibold text-atomica-deep-rose hover:underline">
                     Know about these fields?
                   </button>
@@ -520,6 +597,41 @@ function HabitsContent() {
                     </Button>
                   </DialogFooter>
                 </form>
+                <AnchoredCoachmark
+                  open={guideOpen}
+                  portal={false}
+                  anchor={fieldEls[GUIDE_STEPS[guideStep].key] ?? null}
+                  title={GUIDE_STEPS[guideStep].label}
+                  museState="point"
+                  onClose={finishTour}
+                  ariaLabel={`Field guide: ${GUIDE_STEPS[guideStep].label}`}
+                  footer={
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {guideStep + 1} of {GUIDE_STEPS.length}
+                      </span>
+                      <div className="flex gap-1.5">
+                        <Button type="button" variant="ghost" size="sm" className="rounded-full"
+                          disabled={guideStep === 0}
+                          onClick={() => goToGuideStep(guideStep - 1)}>
+                          Back
+                        </Button>
+                        {guideStep < GUIDE_STEPS.length - 1 ? (
+                          <Button type="button" size="sm" className="rounded-full"
+                            onClick={() => goToGuideStep(guideStep + 1)}>
+                            Next
+                          </Button>
+                        ) : (
+                          <Button type="button" size="sm" className="rounded-full" onClick={finishTour}>
+                            Done
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  }
+                >
+                  <p>{GUIDE_STEPS[guideStep].text}</p>
+                </AnchoredCoachmark>
               </DialogContent>
             </Dialog>
           </div>
@@ -544,6 +656,13 @@ function HabitsContent() {
               </div>
             </div>
           </div>
+
+          <HabitProgressBar
+            barRef={setProgressBarEl}
+            pct={stats.pct}
+            completed={stats.completed}
+            total={stats.total}
+          />
 
           <div className="flex flex-wrap gap-1.5 pt-1">
             {(
@@ -705,6 +824,19 @@ function HabitsContent() {
       )}
 
       <RewardHistory />
+      <CompletionCelebration data={completion} onDone={() => setCompletion(null)} />
+      <CreationCelebration
+        open={Boolean(creationNote)}
+        anchor={progressBarEl}
+        habitTitle={creationNote?.title ?? ""}
+        before={creationNote?.before ?? { completed: 0, total: 0, pct: 0 }}
+        after={creationNote?.after ?? { completed: 0, total: 0, pct: 0 }}
+        onClose={() => {
+          const note = creationNote;
+          setCreationNote(null);
+          if (note?.rewardId) setCelebration({ id: note.rewardId, title: note.title });
+        }}
+      />
       <RewardCelebrationDialog
         habitId={celebration?.id ?? null}
         habitTitle={celebration?.title ?? ""}

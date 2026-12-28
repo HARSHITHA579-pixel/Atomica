@@ -7,6 +7,7 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { useAtomica } from "@/context/atomica-context";
 import type { AtomicaState } from "@/types/atomica";
 import { enhancementsApi } from "@/lib/enhancements-api";
+import { FeedbackButtons } from "@/components/companion/feedback-buttons";
 
 interface OverviewInsight {
   title: string;
@@ -189,11 +190,15 @@ function ProgressBar({
 
 function OverviewContent() {
   const { state, setDraftCompanionPrompt } = useAtomica();
-  const [glance, setGlance] = useState<string | null>(null);
+  const [glance, setGlance] = useState<{ message: string; dateKey: string } | null>(null);
   useEffect(() => {
     let active = true;
     enhancementsApi.todayGlance()
-      .then((r) => { if (active && r.data?.message) setGlance(r.data.message); })
+      .then((r) => {
+        if (active && r.data?.message) {
+          setGlance({ message: r.data.message, dateKey: r.data.dateKey });
+        }
+      })
       .catch(() => undefined);
     return () => { active = false; };
   }, []);
@@ -254,8 +259,14 @@ function OverviewContent() {
           {headline}
         </h2>
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-          {glance ?? energy.summary}
+          {glance?.message ?? energy.summary}
         </p>
+        {glance && (
+          <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span>Was this glance helpful?</span>
+            <FeedbackButtons targetType="glance" targetId={glance.dateKey} label="glance" />
+          </div>
+        )}
       </section>
 
       <dl className="mt-10 grid grid-cols-2 border-y border-border lg:grid-cols-4">

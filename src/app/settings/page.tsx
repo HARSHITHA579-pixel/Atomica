@@ -35,6 +35,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAtomica } from "@/context/atomica-context";
 import { atomicaBackendClient } from "@/services/atomica-client";
+import { getCurrentLocalDateKey } from "@/lib/date-utils";
 import type { ThemePreference, UserGender } from "@/types/atomica";
 
 export default function SettingsPage() {
@@ -146,7 +147,7 @@ function SettingsContent() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `atomica-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `atomica-export-${getCurrentLocalDateKey()}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {

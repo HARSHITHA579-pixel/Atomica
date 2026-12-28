@@ -304,3 +304,78 @@
     radial-gradient(30rem 20rem at 68% 62%, rgba(122, 46, 63, 0.42), transparent 65%),
     radial-gradient(24rem 16rem at 30% 70%, rgba(233, 180, 184, 0.10), transparent 60%);
 }
+
+/* ---- Muse orb character (burgundy / dusty rose / terracotta / cream) ---- */
+@keyframes muse-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3.5px); } }
+@keyframes muse-celebrate { 0%,100% { transform: translateY(0) scale(1); } 35% { transform: translateY(-7px) scale(1.04); } 65% { transform: translateY(-2px) scale(1.01); } }
+@keyframes muse-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
+@keyframes muse-wave { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-16deg); } }
+@keyframes muse-point { 0%,100% { transform: translateX(0); } 50% { transform: translateX(2.5px); } }
+@keyframes muse-sparkle { 0%,100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes muse-glow-pulse { 0%,100% { opacity: 0.75; } 50% { opacity: 1; } }
+.muse-bob { animation: muse-bob 3.2s ease-in-out infinite; transform-origin: 60px 62px; }
+.muse-celebrate-bob { animation: muse-celebrate 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.muse-eyes { animation: muse-blink 4.6s ease-in-out infinite; transform-origin: 60px 59px; }
+.muse-arm-wave { animation: muse-wave 0.9s ease-in-out infinite; transform-origin: 92px 64px; }
+.muse-arm-point { animation: muse-point 1.1s ease-in-out infinite; }
+.muse-arm-up-l { transform-origin: 28px 66px; animation: muse-wave 0.9s ease-in-out infinite reverse; }
+.muse-arm-up-r { transform-origin: 92px 66px; animation: muse-wave 0.9s ease-in-out infinite; }
+.muse-sparkles { animation: muse-sparkle 1.4s ease-in-out infinite; transform-origin: 60px 50px; }
+.muse-glow { animation: muse-glow-pulse 3.2s ease-in-out infinite; }
+
+/* ---- Anchored coachmark: spring-like glide between anchors ---- */
+.coachmark-card {
+  transition:
+    top 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    left 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 0.25s ease, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: top, left, transform;
+}
+.coachmark-entering { opacity: 0; transform: translateY(10px) scale(0.94); }
+.coachmark-entered { opacity: 1; transform: translateY(0) scale(1); }
+.coachmark-ring {
+  border: 2px solid var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 22%, transparent),
+    0 0 22px color-mix(in oklab, var(--primary) 35%, transparent);
+  transition: top 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    left 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    width 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    height 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+  animation: coachmark-ring-pulse 1.6s ease-in-out infinite;
+}
+@keyframes coachmark-ring-pulse {
+  0%,100% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--primary) 30%, transparent); }
+}
+
+/* ---- Habit progress + celebration ---- */
+.habit-progress-fill {
+  transition: width 0.7s cubic-bezier(0.34, 1.3, 0.64, 1);
+  background-image: linear-gradient(90deg, #7a2e3f, #b56a76 55%, #c96f4a);
+  position: relative; overflow: hidden;
+}
+.habit-progress-fill::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(246,231,216,0.55) 50%, transparent 70%);
+  animation: habit-progress-shimmer 1.8s ease-in-out infinite;
+}
+@keyframes habit-progress-shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes celebration-pop {
+  0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+  60% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.celebration-pop { animation: celebration-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* ---- Energy: shiny blue fill, clearly distinct from unfilled track ---- */
+.energy-fill-bar {
+  transition: width 0.8s cubic-bezier(0.34, 1.3, 0.64, 1);
+  background-image: linear-gradient(90deg, #1447c8, #1e7bff 45%, #38c8ff 80%, #9be7ff);
+  box-shadow: 0 0 14px rgba(30, 123, 255, 0.65), inset 0 1px 0 rgba(255,255,255,0.75);
+  position: relative; overflow: hidden;
+}
+.energy-fill-bar::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 25%, rgba(255,255,255,0.65) 50%, transparent 75%);
+  animation: habit-progress-shimmer 2.2s ease-in-out infinite;
+}

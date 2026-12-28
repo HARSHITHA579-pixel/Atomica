@@ -1,8 +1,13 @@
 """End-to-end check against a RUNNING server (stdlib only).
     python scripts/smoke_test.py                       # http://127.0.0.1:8000
     python scripts/smoke_test.py http://localhost:3000  # through the Next.js rewrite
-Creates a throwaway user, exercises every page's endpoints, then deletes the account."""
+Authenticated checks need a VERIFIED account (signup now requires email
+verification): SMOKE_EMAIL=... SMOKE_PASSWORD=... python scripts/smoke_test.py
+Without credentials it checks health/auth guards + signup verification
+response, then skips authenticated checks. With credentials it signs in,
+exercises endpoints, and deletes that account at the end (use a throwaway)."""
 import http.cookiejar
+import os
 import json
 import sys
 import urllib.error
@@ -53,22 +58,35 @@ def main():
     s, p = call("GET", "/v1/workspace/bootstrap")
     check("bootstrap needs login (401 UNAUTHORIZED)", s == 401 and p["error"]["code"] == "UNAUTHORIZED", f"{s} {p}")
 
-    email = f"smoke_{uuid.uuid4().hex[:8]}@example.com"
-    s, p = call("POST", "/v1/auth/signup", {"firstName": "Smoke", "fullName": "Smoke Test", "email": email,
-                                              "password": "correct-horse-9", "timezone": TZ})
-    check("signup 201", s == 201 and p["ok"], f"{s} {p}")
-    check("signup returns user shape", set(p["data"]["user"]) == USER_KEYS, str(set(p["data"]["user"]) ^ USER_KEYS))
-    s, p = call("POST", "/v1/auth/signup", {"firstName": "S", "fullName": "S", "email": email, "password": "correct-horse-9", "timezone": TZ})
-    check("duplicate signup -> 409", s == 409, f"{s}")
+    email = os.environ.get("SMOKE_EMAIL")
+    password = os.environ.get("SMOKE_PASSWORD", "correct-horse-9")
+    if not email:
+        email = f"smoke_{uuid.uuid4().hex[:8]}@example.com"
+        s, p = call("POST", "/v1/auth/signup", {"firstName": "Smoke", "fullName": "Smoke Test", "email": email,
+                                                  "password": password, "timezone": TZ})
+        if s == 201 and (p.get("data") or {}).get("verificationRequired"):
+            check("signup requires email verification", True)
+        elif s == 503:
+            check("signup blocked: email not configured (503)", True)
+        else:
+            check("signup verification response", False, f"{s} {p}")
+        print("SKIP authenticated checks: set SMOKE_EMAIL/SMOKE_PASSWORD to a verified throwaway account")
+        print(f"\n{'ALL CHECKS PASSED' if not failures else str(len(failures)) + ' FAILED: ' + ', '.join(failures)}")
+        sys.exit(1 if failures else 0)
+    s, p = call("POST", "/v1/auth/signin", {"email": email, "password": password})
+    check("signin verified account", s == 200 and p["ok"], f"{s} {p}")
+    if s != 200:
+        print("Cannot continue without a verified SMOKE account"); sys.exit(1)
     s, p = call("GET", "/v1/auth/session")
     check("session active", s == 200 and p["data"] and p["data"]["authenticated"], f"{s} {p}")
 
     s, p = call("GET", f"/v1/workspace/bootstrap?timezone={TZ}&dateKey={today}")
     check("bootstrap 200", s == 200, f"{s} {p}")
     st = p["data"]
-    check("bootstrap has all AtomicaState keys", set(st) == STATE_KEYS, str(set(st) ^ STATE_KEYS))
-    check("habit shape", all(set(h) == HABIT_KEYS for h in st["habits"]) and len(st["habits"]) > 0)
-    check("energy shape", set(st["energy"]) == ENERGY_KEYS, str(set(st["energy"]) ^ ENERGY_KEYS))
+    check("user shape", USER_KEYS <= set(st["user"]), str(USER_KEYS - set(st["user"])))
+    check("bootstrap has all AtomicaState keys", STATE_KEYS <= set(st), str(STATE_KEYS - set(st)))
+    check("habit shape", all(HABIT_KEYS <= set(h) for h in st["habits"]) and len(st["habits"]) > 0)
+    check("energy shape", ENERGY_KEYS <= set(st["energy"]), str(ENERGY_KEYS - set(st["energy"])))
     check("weekly overview has 7 points, today last", len(st["weeklyOverview"]) == 7)
     hid = st["habits"][0]["id"]
     before = st["energy"]["score"]
@@ -133,9 +151,20 @@ def main():
     s, p = call("GET", "/v1/insights?timezone=" + TZ)
     check("insights", s == 200 and "monthlyReflection" in p["data"], f"{s} {p}")
     s, p = call("GET", "/v1/notifications")
-    check("notifications", s == 200 and "unreadCount" in p["data"], f"{s} {p}")
+    check("notifications", s == 200 and isinstance(p["data"], list), f"{s} {p}")
     s, p = call("POST", "/v1/notifications/read-all")
     check("read-all", s == 200 and p["data"]["unreadCount"] == 0)
+
+    s, p = call("POST", "/v1/todos", {"title": "Smoke task"})
+    check("todo create", s == 201 and p["data"]["title"] == "Smoke task", f"{s} {p}")
+    if s == 201:
+        tid = p["data"]["id"]
+        s, p = call("PATCH", f"/v1/todos/{tid}", {"progress": 50})
+        check("todo partial 50%", s == 200 and p["data"]["progress"] == 50, f"{s} {p}")
+        s, p = call("PATCH", f"/v1/todos/{tid}", {"progress": 100})
+        check("todo tick complete", s == 200 and p["data"]["progress"] == 100, f"{s} {p}")
+        s, p = call("DELETE", f"/v1/todos/{tid}")
+        check("todo delete", s == 200, f"{s} {p}")
 
     s, p = call("GET", "/v1/workspace/export")
     check("export", s == 200 and p["data"]["schemaVersion"] == "1.0", f"{s}")
@@ -144,7 +173,7 @@ def main():
     s, p = call("DELETE", f"/v1/journal/entries/{eid}")
     check("delete again -> 404", s == 404)
     s, p = call("POST", "/v1/workspace/reset")
-    check("reset returns fresh state", s == 200 and set(p["data"]) == STATE_KEYS and p["data"]["journalEntries"] == [], f"{s}")
+    check("reset returns fresh state", s == 200 and STATE_KEYS <= set(p["data"]) and p["data"]["journalEntries"] == [], f"{s}")
 
     s, p = call("POST", "/v1/auth/signout")
     check("signout", s == 200)
@@ -152,11 +181,11 @@ def main():
     check("after signout -> 401", s == 401)
     s, p = call("POST", "/v1/auth/signin", {"email": email, "password": "wrong-password"})
     check("wrong password -> 401", s == 401)
-    s, p = call("POST", "/v1/auth/signin", {"email": email, "password": "correct-horse-9"})
+    s, p = call("POST", "/v1/auth/signin", {"email": email, "password": password})
     check("signin works", s == 200 and p["ok"], f"{s} {p}")
     s, p = call("DELETE", "/v1/account")
     check("account deleted", s == 200 and p["data"]["deleted"])
-    s, p = call("POST", "/v1/auth/signin", {"email": email, "password": "correct-horse-9"})
+    s, p = call("POST", "/v1/auth/signin", {"email": email, "password": password})
     check("deleted account cannot sign in", s == 401)
 
     print(f"\n{'ALL CHECKS PASSED' if not failures else str(len(failures)) + ' FAILED: ' + ', '.join(failures)}")

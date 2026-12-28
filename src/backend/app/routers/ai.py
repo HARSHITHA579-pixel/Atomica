@@ -9,13 +9,17 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.core.envelope import ApiError, respond
 from app.core.db import get_db
-from app.deps import client_tz, current_user, resolve_today
-from app.schemas import CompanionIn, ImprovementStatusIn, JournalSummaryIn, MemoryPatchIn
+from app.deps import client_tz, current_user, resolve_date_key, resolve_today
+from app.schemas import (CompanionIn, ConversationIn, ConversationMessageIn,
+                         ConversationPatchIn, FeedbackIn, ImprovementStatusIn,
+                         JournalSummaryIn, MemoryPatchIn)
 from app.services import serializers as sz
 from app.services import timeutil as tu
 from app.services.ai.cards import build_card, pick_follow_up, wants_card
 from app.services.ai.context import build_context
-from app.services.ai.providers import generate_reply
+from app.services.ai import actions as aura_actions
+from app.services.ai import memory as aura_memory
+from app.services.ai.providers import generate_reply, provider_status
 from app.services.workspace import Workspace, generate_improvements, greeting_text
 
 router = APIRouter(prefix="/v1/ai", tags=["ai"])
@@ -29,24 +33,49 @@ def _clean_list(items: list[str]) -> list[str]:
     return list(dict.fromkeys(s.strip()[:200] for s in items if s and s.strip()))[:20]
 
 
+def _aura_reply(db, user, ws, text, history_rows, conversation_id=None):
+    """Execute any requested action for real; otherwise generate a reply with
+    structured-memory injection. Returns (reply_text, result, provider)."""
+    intent = aura_actions.resolve_intent(text)
+    result = aura_actions.execute_intent(db, user, intent, ws.today_key, conversation_id)
+    if result["reply"] is not None:
+        return result["reply"], result, "actions"
+    privacy = sz.privacy_dict(user.privacy)
+    notes = [] if privacy.get("localOnlyMode") else aura_memory.memory_notes(db, user, ws.today_key)
+    ctx = build_context(user=ws.user_payload(), memory=sz.memory_dict(user.memory), privacy=privacy,
+                        habits=ws.habits_payload(), energy=ws.energy_snapshot(),
+                        journal=ws.journal_payload(limit=10), recent_chat=history_rows,
+                        memory_notes=notes)
+    reply, provider = generate_reply(ctx, history_rows, text)
+    if provider == "mock-fallback":
+        reply = ("Aura's model is offline right now, so this is a basic reply. " + reply)
+    return reply, result, provider
+
+
 @router.post("/companion/messages")
 def send_message(body: CompanionIn, request: Request, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    ws = _ws(request, db, user, body.date_key)
+    ws = Workspace(db, user, client_tz(request, user, body.timezone),
+                   resolve_today(request, user, body.date_key, body.timezone))
     history_rows = ws.chat_payload(limit=10)  # BEFORE saving the new message
     user_msg = m.ChatMessage(user_id=user.id, sender="user", text=body.text)
     db.add(user_msg)
     db.flush()
-
-    snapshot = ws.energy_snapshot()
-    ctx = build_context(user=ws.user_payload(), memory=sz.memory_dict(user.memory), privacy=sz.privacy_dict(user.privacy),
-                        habits=ws.habits_payload(), energy=snapshot, journal=ws.journal_payload(limit=10),
-                        recent_chat=history_rows)
-    text, provider = generate_reply(ctx, history_rows, body.text)
-    card = build_card(ctx, ws.overall_streak()) if wants_card(body.text) else None
-    reply = m.ChatMessage(user_id=user.id, sender="companion", text=text, suggested_follow_up=pick_follow_up(body.text), card=card)
+    text, result, provider = _aura_reply(db, user, ws, body.text, history_rows)
+    ctx_card = None
+    if wants_card(body.text) and not result["actions"]:
+        ctx = build_context(user=ws.user_payload(), memory=sz.memory_dict(user.memory),
+                            privacy=sz.privacy_dict(user.privacy), habits=ws.habits_payload(),
+                            energy=ws.energy_snapshot(), journal=ws.journal_payload(limit=10),
+                            recent_chat=history_rows)
+        ctx_card = build_card(ctx, ws.overall_streak())
+    reply = m.ChatMessage(user_id=user.id, sender="companion", text=text,
+                          suggested_follow_up=pick_follow_up(body.text), card=ctx_card)
     db.add(reply)
     db.commit()
-    resp = respond(request, {"userMessage": sz.chat_dict(user_msg, ws.tz), "companionMessage": sz.chat_dict(reply, ws.tz)})
+    resp = respond(request, {"userMessage": sz.chat_dict(user_msg, ws.tz),
+                             "companionMessage": sz.chat_dict(reply, ws.tz),
+                             "actions": result["actions"], "pendingAction": result["pendingAction"],
+                             "refresh": result["refresh"]})
     resp.headers["X-Aura-Provider"] = provider
     return resp
 
@@ -85,7 +114,8 @@ def patch_memory(body: MemoryPatchIn, request: Request, user: m.User = Depends(c
 
 @router.post("/journal-summary")
 def journal_summary(body: JournalSummaryIn, request: Request, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    ws = _ws(request, db, user, body.date_key)
+    ws = Workspace(db, user, client_tz(request, user, body.timezone),
+                   resolve_date_key(request, user, body.date_key, body.timezone))
     entries = list(db.scalars(select(m.JournalEntry).where(m.JournalEntry.user_id == user.id, m.JournalEntry.date_key == ws.today_key)
                               .order_by(m.JournalEntry.created_at.desc())))
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -142,7 +172,7 @@ def today_glance(request: Request, dateKey: str | None = None,
     existing = db.scalar(select(m.DailyGlance).where(m.DailyGlance.user_id == user.id,
                                                      m.DailyGlance.date_key == ws.today_key))
     if existing:
-        return respond(request, {"dateKey": ws.today_key, "message": existing.message, "source": existing.source})
+        return respond(request, {"id": existing.id, "dateKey": ws.today_key, "message": existing.message, "source": existing.source})
     active = [h for h in ws.habits if getattr(h, "classification", "positive") != "neutral"]
     done = sum(1 for h in active if h.id in ws.today_log)
     score, status = ws.today_energy()
@@ -187,6 +217,182 @@ def today_glance(request: Request, dateKey: str | None = None,
                           .order_by(m.DailyGlance.date_key.desc()))
     if yesterday and yesterday.message == message and source == "fallback":
         message = fallback + " One tiny step is enough."
-    db.add(m.DailyGlance(user_id=user.id, date_key=ws.today_key, message=message, source=source))
+    glance = m.DailyGlance(user_id=user.id, date_key=ws.today_key, message=message, source=source)
+    db.add(glance)
     db.commit()
-    return respond(request, {"dateKey": ws.today_key, "message": message, "source": source, "facts": facts})
+    return respond(request, {"id": glance.id, "dateKey": ws.today_key, "message": message,
+                             "source": source, "facts": facts})
+
+
+# ---------------- persistent conversations, actions, feedback, status ----------------
+def _iso(dt) -> str:
+    return tu.as_utc(dt).isoformat().replace("+00:00", "Z")
+
+
+def _conversation_dict(db: Session, c: m.Conversation) -> dict:
+    count = len(list(db.scalars(select(m.ConversationMessage.id).where(
+        m.ConversationMessage.conversation_id == c.id,
+        m.ConversationMessage.user_id == c.user_id))))
+    return {"id": c.id, "title": c.title, "createdAt": _iso(c.created_at),
+            "updatedAt": _iso(c.updated_at), "messageCount": count}
+
+
+def _message_dict(msg: m.ConversationMessage) -> dict:
+    out = {"id": msg.id, "role": msg.role, "content": msg.content,
+           "createdAt": _iso(msg.created_at)}
+    if msg.actions:
+        out["actions"] = msg.actions
+    return out
+
+
+def _owned_conversation(db: Session, user: m.User, conversation_id: str) -> m.Conversation:
+    c = db.get(m.Conversation, conversation_id)
+    if c is None or c.user_id != user.id:
+        raise ApiError("NOT_FOUND", "Conversation not found.", 404)
+    return c
+
+
+@router.get("/status")
+def ai_status(request: Request, user: m.User = Depends(current_user)):
+    return respond(request, provider_status())
+
+
+@router.get("/conversations")
+def list_conversations(request: Request, user: m.User = Depends(current_user),
+                       db: Session = Depends(get_db)):
+    rows = list(db.scalars(select(m.Conversation).where(m.Conversation.user_id == user.id)
+                           .order_by(m.Conversation.updated_at.desc())))
+    return respond(request, [_conversation_dict(db, c) for c in rows])
+
+
+@router.post("/conversations")
+def create_conversation(body: ConversationIn, request: Request,
+                        user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = m.Conversation(user_id=user.id, title=(body.title or "New conversation").strip()[:160])
+    db.add(c)
+    db.commit()
+    return respond(request, _conversation_dict(db, c), 201)
+
+
+@router.get("/conversations/{conversation_id}")
+def get_conversation(conversation_id: str, request: Request,
+                     user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _owned_conversation(db, user, conversation_id)
+    msgs = list(db.scalars(select(m.ConversationMessage).where(
+        m.ConversationMessage.conversation_id == c.id,
+        m.ConversationMessage.user_id == user.id)
+        .order_by(m.ConversationMessage.created_at, m.ConversationMessage.id)))
+    return respond(request, {"id": c.id, "title": c.title,
+                             "messages": [_message_dict(x) for x in msgs]})
+
+
+@router.patch("/conversations/{conversation_id}")
+def rename_conversation(conversation_id: str, body: ConversationPatchIn, request: Request,
+                        user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _owned_conversation(db, user, conversation_id)
+    c.title = body.title.strip()[:160]
+    db.commit()
+    return respond(request, _conversation_dict(db, c))
+
+
+@router.delete("/conversations/{conversation_id}")
+def delete_conversation(conversation_id: str, request: Request,
+                        user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _owned_conversation(db, user, conversation_id)
+    db.execute(delete(m.ConversationMessage).where(
+        m.ConversationMessage.conversation_id == c.id,
+        m.ConversationMessage.user_id == user.id))
+    db.delete(c)
+    db.commit()
+    return respond(request, {"deletedId": conversation_id})
+
+
+@router.post("/conversations/{conversation_id}/messages")
+def post_conversation_message(conversation_id: str, body: ConversationMessageIn,
+                              request: Request, user: m.User = Depends(current_user),
+                              db: Session = Depends(get_db)):
+    c = _owned_conversation(db, user, conversation_id)
+    tz = client_tz(request, user, body.timezone)
+    today_key = resolve_today(request, user, body.date_key, body.timezone)
+    ws = Workspace(db, user, tz, today_key)
+    history = list(db.scalars(select(m.ConversationMessage).where(
+        m.ConversationMessage.conversation_id == c.id,
+        m.ConversationMessage.user_id == user.id)
+        .order_by(m.ConversationMessage.created_at.desc()).limit(10)))
+    history_rows = [{"role": x.role, "content": x.content} for x in reversed(history)]
+    user_msg = m.ConversationMessage(conversation_id=c.id, user_id=user.id,
+                                     role="user", content=body.content)
+    db.add(user_msg)
+    db.flush()
+    if c.title == "New conversation":
+        c.title = body.content.strip()[:60] or c.title
+    text, result, provider = _aura_reply(db, user, ws, body.content, history_rows, c.id)
+    assistant = m.ConversationMessage(conversation_id=c.id, user_id=user.id, role="assistant",
+                                      content=text, actions=result["actions"] or None)
+    db.add(assistant)
+    c.updated_at = datetime.now(timezone.utc)
+    # Conversation memory snapshot (topics only, capped).
+    aura_memory.upsert_memory(db, user, "conversation", c.id, {
+        "title": c.title,
+        "recentRequests": [h["content"][:120] for h in history_rows if h["role"] == "user"][-2:]
+        + [body.content[:120]]})
+    db.commit()
+    resp = respond(request, {
+        "userMessage": _message_dict(user_msg),
+        "assistantMessage": _message_dict(assistant),
+        "actions": result["actions"],
+        "pendingAction": result["pendingAction"],
+        "refresh": result["refresh"],
+    }, 201)
+    resp.headers["X-Aura-Provider"] = provider
+    return resp
+
+
+def _owned_pending(db: Session, user: m.User, action_id: str) -> m.PendingAction:
+    row = db.get(m.PendingAction, action_id)
+    if row is None or row.user_id != user.id:
+        raise ApiError("NOT_FOUND", "Action not found.", 404)
+    return row
+
+
+@router.post("/actions/{action_id}/confirm")
+def confirm_action(action_id: str, request: Request, user: m.User = Depends(current_user),
+                   db: Session = Depends(get_db)):
+    row = _owned_pending(db, user, action_id)
+    result = aura_actions.resolve_pending(db, user, row, confirm=True)
+    db.commit()
+    if result["conflict"]:
+        raise ApiError("CONFLICT", result["action"]["summary"], 409)
+    return respond(request, {"action": result["action"], "refresh": result["refresh"]})
+
+
+@router.post("/actions/{action_id}/cancel")
+def cancel_action(action_id: str, request: Request, user: m.User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    row = _owned_pending(db, user, action_id)
+    result = aura_actions.resolve_pending(db, user, row, confirm=False)
+    db.commit()
+    if result["conflict"]:
+        raise ApiError("CONFLICT", result["action"]["summary"], 409)
+    return respond(request, {"action": result["action"], "refresh": result["refresh"]})
+
+
+@router.post("/feedback")
+def post_feedback(body: FeedbackIn, request: Request, user: m.User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    # Validate target ownership when an id is given (message or glance).
+    if body.target_id:
+        if body.target_type == "message":
+            msg = db.get(m.ConversationMessage, body.target_id) or db.get(m.ChatMessage, body.target_id)
+            if msg is None or msg.user_id != user.id:
+                raise ApiError("NOT_FOUND", "Message not found.", 404)
+        else:
+            glance = db.get(m.DailyGlance, body.target_id)
+            if glance is None or glance.user_id != user.id:
+                raise ApiError("NOT_FOUND", "Glance not found.", 404)
+    row = aura_memory.record_feedback(db, user, body.target_type, body.target_id,
+                                      body.rating, body.reason)
+    db.commit()
+    return respond(request, {"id": row.id, "targetType": row.target_type,
+                             "targetId": row.target_id, "rating": row.rating,
+                             "reason": row.reason}, 201)

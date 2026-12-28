@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.core.db import get_db
 from app.core.envelope import ApiError, respond
-from app.deps import current_user, resolve_today
+from app.deps import current_user, resolve_date_key, resolve_today
 from app.schemas import PreferencesIn, RewardIn, RoutineIn, RoutinePatchIn, RoutineToggleIn, TodoIn, TodoPatchIn
+from app.services import productivity as prod
 from app.services.rewards import evaluate_reward, reward_dict
 
 router = APIRouter(prefix="/v1", tags=["productivity"])
@@ -21,11 +22,7 @@ def _routine_dict(item: m.RoutineItem, completed: bool) -> dict:
             "sortOrder": item.sort_order, "completed": completed}
 
 
-def _todo_dict(t: m.TodoItem) -> dict:
-    status = "completed" if t.progress >= 100 else "partial" if t.progress > 0 else "pending"
-    return {"id": t.id, "title": t.title, "progress": t.progress, "status": status,
-            "priority": t.priority, "dueDateKey": t.due_date_key, "dueTime": t.due_time,
-            "sortOrder": t.sort_order}
+_todo_dict = prod.todo_dict
 
 
 def _routines_payload(db: Session, user: m.User, date_key: str) -> dict:
@@ -58,7 +55,7 @@ def _owned_todo(db: Session, user: m.User, todo_id: str) -> m.TodoItem:
 @router.get("/routines")
 def list_routines(request: Request, dateKey: str | None = None,
                   user: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    return respond(request, _routines_payload(db, user, resolve_today(request, user, dateKey)))
+    return respond(request, _routines_payload(db, user, resolve_date_key(request, user, dateKey)))
 
 
 @router.post("/routines")
@@ -98,7 +95,8 @@ def toggle_routine(item_id: str, body: RoutineToggleIn, request: Request,
     item = _owned_routine(db, user, item_id)
     date_key = resolve_today(request, user, body.date_key)
     row = db.scalar(select(m.RoutineCompletion).where(
-        m.RoutineCompletion.routine_item_id == item.id, m.RoutineCompletion.date_key == date_key))
+        m.RoutineCompletion.routine_item_id == item.id, m.RoutineCompletion.user_id == user.id,
+        m.RoutineCompletion.date_key == date_key))
     if row:
         row.completed = body.completed
     else:
@@ -110,23 +108,15 @@ def toggle_routine(item_id: str, body: RoutineToggleIn, request: Request,
 
 @router.get("/todos")
 def list_todos(request: Request, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    items = list(db.scalars(select(m.TodoItem).where(m.TodoItem.user_id == user.id)
-                            .order_by(m.TodoItem.sort_order, m.TodoItem.created_at)))
-    rows = [_todo_dict(t) for t in items]
-    pct = round(sum(r["progress"] for r in rows) / len(rows)) if rows else 0
-    return respond(request, {"items": rows, "productivityPct": pct, "total": len(rows),
-                             "completed": sum(1 for r in rows if r["progress"] >= 100),
-                             "partial": sum(1 for r in rows if 0 < r["progress"] < 100),
-                             "pending": sum(1 for r in rows if r["progress"] == 0)})
+    return respond(request, prod.todos_payload(db, user))
 
 
-@router.post("/todos")
+@router.post("/todos", status_code=201)
 def create_todo(body: TodoIn, request: Request, user: m.User = Depends(current_user),
                 db: Session = Depends(get_db)):
-    count = len(list(db.scalars(select(m.TodoItem.id).where(m.TodoItem.user_id == user.id))))
-    item = m.TodoItem(user_id=user.id, title=body.title, progress=body.progress, priority=body.priority,
-                      due_date_key=body.due_date_key, due_time=body.due_time, sort_order=count)
-    db.add(item)
+    item = prod.create_todo(db, user, body.title, progress=body.progress, priority=body.priority,
+                            due_date_key=body.due_date_key, due_time=body.due_time,
+                            status=body.status, cancelled=body.cancelled)
     db.commit()
     return respond(request, _todo_dict(item), 201)
 
@@ -135,8 +125,7 @@ def create_todo(body: TodoIn, request: Request, user: m.User = Depends(current_u
 def update_todo(todo_id: str, body: TodoPatchIn, request: Request,
                 user: m.User = Depends(current_user), db: Session = Depends(get_db)):
     item = _owned_todo(db, user, todo_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
-        setattr(item, field, value)
+    prod.apply_todo_fields(item, body.model_dump(exclude_unset=True))
     db.commit()
     return respond(request, _todo_dict(item))
 
@@ -159,7 +148,8 @@ def _rewards_payload(db: Session, user: m.User, today_key: str) -> list[dict]:
         if evaluate_reward(db, r, today_key):
             changed = True
         habit = db.get(m.Habit, r.habit_id)
-        out.append(reward_dict(r, habit.title if habit else "Habit"))
+        title = habit.title if habit and habit.user_id == user.id else "Habit"
+        out.append(reward_dict(r, title))
     if changed:
         db.commit()
     return out
@@ -183,7 +173,8 @@ def claim_reward(reward_id: str, request: Request, user: m.User = Depends(curren
     reward.claimed_at = datetime.now(timezone.utc)
     db.commit()
     habit = db.get(m.Habit, reward.habit_id)
-    return respond(request, reward_dict(reward, habit.title if habit else "Habit"))
+    title = habit.title if habit and habit.user_id == user.id else "Habit"
+    return respond(request, reward_dict(reward, title))
 
 
 @router.post("/rewards/reminders/check")
@@ -206,7 +197,8 @@ def reward_reminders(request: Request, user: m.User = Depends(current_user), db:
         r.reminder_count += 1
         r.last_reminded_at = now
         habit = db.get(m.Habit, r.habit_id)
-        due.append(reward_dict(r, habit.title if habit else "Habit"))
+        title = habit.title if habit and habit.user_id == user.id else "Habit"
+        due.append(reward_dict(r, title))
     db.commit()
     return respond(request, {"reminders": due, "items": items})
 

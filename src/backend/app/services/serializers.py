@@ -98,4 +98,7 @@ def improvement_dict(i) -> dict:
 
 def notification_dict(n, now: datetime | None = None, tz: str | None = None) -> dict:
     return {"id": n.id, "title": n.title, "body": n.body, "timeAgo": tu.time_ago(n.created_at, now, tz),
-            "unread": not n.read, "kind": n.kind}
+            "unread": not n.read, "kind": n.kind, "category": getattr(n, "category", None) or n.kind,
+            "createdAt": tu.as_utc(n.created_at).isoformat().replace("+00:00", "Z"),
+            "readAt": (tu.as_utc(n.read_at).isoformat().replace("+00:00", "Z")
+                       if getattr(n, "read_at", None) else None)}

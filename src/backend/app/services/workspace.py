@@ -271,7 +271,10 @@ def seed_user(db: Session, user: m.User, today_key: str) -> None:
 
 
 def purge_user_data(db: Session, user_id: str, keep_user: bool = True) -> None:
-    for model in (m.RoutineCompletion, m.RoutineItem, m.TodoItem, m.HabitReward, m.DailyGlance, m.AuthToken, m.HabitLog, m.Habit, m.JournalEntry, m.ChatMessage, m.Improvement, m.Notification, m.EnergyOverride):
+    for model in (m.PendingAction, m.ConversationMessage, m.Conversation, m.Feedback, m.MemoryEntry,
+                  m.PushSubscription, m.NotificationPreference, m.RoutineCompletion, m.RoutineItem,
+                  m.TodoItem, m.HabitReward, m.DailyGlance, m.AuthToken, m.HabitLog, m.Habit,
+                  m.JournalEntry, m.ChatMessage, m.Improvement, m.Notification, m.EnergyOverride):
         db.execute(delete(model).where(model.user_id == user_id))
     if not keep_user:
         db.execute(delete(m.User).where(m.User.id == user_id))

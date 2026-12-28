@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.core.db import get_db
 from app.core.envelope import ApiError, respond
-from app.deps import client_tz, current_user, resolve_today
+from app.deps import client_tz, current_user, resolve_date_key, resolve_today
 from app.schemas import ContributorIn, EnergyInputsIn
 from app.services import energy as en
 from app.services.workspace import Workspace
@@ -21,7 +21,8 @@ def _ws(request, db, user, date_key=None) -> Workspace:
 @router.get("")
 def snapshot(request: Request, dateKey: str | None = None, trendRange: str = Query(default="7d"),
              user: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    return respond(request, _ws(request, db, user, dateKey).energy_snapshot(RANGES.get(trendRange, 7)))
+    return respond(request, Workspace(db, user, client_tz(request, user),
+                                     resolve_date_key(request, user, dateKey)).energy_snapshot(RANGES.get(trendRange, 7)))
 
 
 @router.patch("/contributors/{contributor_id}")
@@ -29,7 +30,7 @@ def update_contributor(contributor_id: str, body: ContributorIn, request: Reques
                        db: Session = Depends(get_db)):
     if contributor_id not in en.CONTRIBUTOR_ORDER:
         raise ApiError("NOT_FOUND", "Unknown energy contributor.", 404)
-    date_key = resolve_today(request, user, body.date_key)
+    date_key = resolve_today(request, user, body.date_key, body.timezone)
     row = db.scalar(select(m.EnergyOverride).where(m.EnergyOverride.user_id == user.id, m.EnergyOverride.date_key == date_key))
     scores = dict(row.scores) if row else {}
     scores[contributor_id] = int(round(body.score))
@@ -56,7 +57,7 @@ def history(request: Request, range: str = Query(default="7d"), user: m.User = D
 @router.put("/inputs")
 def save_inputs(body: EnergyInputsIn, request: Request, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
     """Save today's four self-reported inputs as one daily record (upsert; history preserved)."""
-    date_key = resolve_today(request, user, body.date_key)
+    date_key = resolve_today(request, user, body.date_key, body.timezone)
     scores = {"sleep": body.sleep, "work": body.work, "exercise": body.exercise, "rest": body.rest}
     score = en.overall_score(scores)
     row = db.scalar(select(m.EnergyOverride).where(m.EnergyOverride.user_id == user.id, m.EnergyOverride.date_key == date_key))

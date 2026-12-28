@@ -57,32 +57,39 @@ class OpenAICompatProvider:
         self.base_url, self.api_key, self.model = base_url.rstrip("/"), api_key, model
         self.timeout, self.max_tokens = timeout, max_tokens
 
-    def generate(self, ctx: dict, history: list[dict], user_text: str) -> str:
+    def _chat(self, messages: list[dict], temperature: float = 0.6,
+              timeout: float | None = None, attempts: int = 1) -> str:
         import httpx  # imported lazily so mock mode needs nothing extra
 
-        messages = [{"role": "system", "content": system_prompt(ctx)}]
-        for m in history[-8:]:
-            messages.append({"role": "assistant" if m["sender"] == "companion" else "user", "content": m["text"][:1000]})
-        messages.append({"role": "user", "content": user_text})
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         last_exc: Exception | None = None
-        for _ in range(2):  # one retry
+        for _ in range(attempts):
             try:
                 resp = httpx.post(
                     f"{self.base_url}/chat/completions",
-                    json={"model": self.model, "messages": messages, "max_tokens": self.max_tokens, "temperature": 0.6},
-                    headers=headers, timeout=self.timeout,
+                    json={"model": self.model, "messages": messages,
+                          "max_tokens": self.max_tokens, "temperature": temperature},
+                    headers=headers, timeout=min(self.timeout, timeout) if timeout else self.timeout,
                 )
                 resp.raise_for_status()
                 text = resp.json()["choices"][0]["message"]["content"] or ""
                 text = _THINK_RE.sub("", text).strip()
                 if text:
-                    return text[:2000]
+                    return text
                 raise ValueError("empty model reply")
             except Exception as exc:  # noqa: BLE001
                 last_exc = exc
         raise RuntimeError(f"LLM call failed: {last_exc}")
 
+    def generate(self, ctx: dict, history: list[dict], user_text: str) -> str:
+
+        messages = [{"role": "system", "content": system_prompt(ctx)}]
+        for m in history[-8:]:
+            role = m.get("role") or ("assistant" if m.get("sender") == "companion" else "user")
+            messages.append({"role": "assistant" if role in ("assistant", "companion") else "user",
+                             "content": (m.get("content") or m.get("text") or "")[:1000]})
+        messages.append({"role": "user", "content": user_text})
+        return self._chat(messages, timeout=20.0)[:2000]
 
 def get_provider():
     from app.core.config import get_settings
@@ -101,3 +108,82 @@ def generate_reply(ctx: dict, history: list[dict], user_text: str, provider=None
     except Exception:  # noqa: BLE001
         log.exception("LLM provider failed; falling back to mock")
         return MockProvider().generate(ctx, history, user_text), "mock-fallback"
+
+
+INTENTS = {"create_habit", "create_todo", "complete_habit", "complete_todo",
+           "set_todo_progress", "cancel_todo", "delete_todo", "delete_habit",
+           "list_pending", "weekly_analysis", "chat"}
+
+
+_probe_cache: dict = {"at": 0.0, "reachable": None, "base": None}
+
+
+def _probe_reachable(base_url: str, api_key: str) -> bool:
+    """Short-timeout GET /models probe, cached 30s. configured != reachable:
+    a Kaggle session/tunnel that is off must report fallback, not connected."""
+    import time
+
+    now = time.monotonic()
+    if _probe_cache["base"] == base_url and now - _probe_cache["at"] < 30:
+        return bool(_probe_cache["reachable"])
+    reachable = False
+    try:
+        import httpx
+
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        resp = httpx.get(f"{base_url.rstrip('/')}/models", headers=headers, timeout=2.0)
+        reachable = resp.status_code < 500
+    except Exception:  # noqa: BLE001 - unreachable is a status, not an error
+        reachable = False
+    _probe_cache.update(at=now, reachable=reachable, base=base_url)
+    return reachable
+
+
+def provider_status() -> dict:
+    """Honest status: 'configured' = env set; 'reachable' = short probe;
+    mode is connected only when both, fallback when configured but the
+    Kaggle/tunnel is off, mock when nothing is configured."""
+    from app.core.config import get_settings
+
+    s = get_settings()
+    configured = s.llm_provider == "openai" and bool(s.llm_base_url and s.llm_model)
+    if not configured:
+        return {"provider": "mock", "configured": False, "model": None,
+                "reachable": False, "mode": "mock"}
+    reachable = _probe_reachable(s.llm_base_url, s.llm_api_key)
+    return {"provider": s.llm_provider, "configured": True, "model": s.llm_model,
+            "reachable": reachable, "mode": "connected" if reachable else "fallback"}
+
+
+def extract_intent_llm(user_text: str) -> dict | None:
+    """Structured intent via JSON prompting (works with OpenAI-compatible
+    models like Kaggle Qwen3 that may not native-tool-call). Returns None on
+    mock/unconfigured/invalid output so the deterministic parser takes over."""
+    import json
+
+    provider = get_provider()
+    if not isinstance(provider, OpenAICompatProvider):
+        return None
+    prompt = (
+        "Classify the user request for a habit/to-do app. Reply with ONLY a JSON object: "
+        '{"intent": one of ' + ", ".join(sorted(INTENTS)) + ', "title": string or null, '
+        '"progress": integer 0-100 or null}. title is the habit/task name mentioned. '
+        "Use chat when no action is requested. No other text."
+    )
+    try:
+        raw = provider._chat([{"role": "system", "content": prompt},
+                              {"role": "user", "content": user_text[:1000]}],
+                             temperature=0, timeout=5.0, attempts=1)
+        start, end = raw.find("{"), raw.rfind("}")
+        data = json.loads(raw[start:end + 1])
+    except Exception:  # noqa: BLE001 - fall back to deterministic parser
+        log.exception("LLM intent extraction failed; using deterministic parser")
+        return None
+    if not isinstance(data, dict) or data.get("intent") not in INTENTS:
+        return None
+    title = data.get("title")
+    progress = data.get("progress")
+    return {"intent": data["intent"],
+            "title": title.strip()[:200] if isinstance(title, str) and title.strip() else None,
+            "progress": max(0, min(100, int(progress))) if isinstance(progress, (int, float)) else None,
+            "source": "llm"}
