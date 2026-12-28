@@ -16,10 +16,10 @@ class Settings(BaseSettings):
     trust_proxy: bool = False
 
     llm_provider: str = "mock"  # mock | openai
-    llm_base_url: str = ""
+    llm_base_url: str = ""  # tunnel root, .../v1, or full .../v1/chat/completions (normalized)
     llm_api_key: str = ""
     llm_model: str = ""
-    llm_timeout_s: float = 30.0
+    llm_timeout_s: float = 45.0  # T4 cold/slow; frontend send timeout is 60s
     llm_max_tokens: int = 350
 
     rate_limit_auth_per_min: int = 10

@@ -57,18 +57,21 @@ export function AnchoredCoachmark({
 
   const measure = useCallback(() => {
     const op = cardRef.current?.offsetParent as HTMLElement | null;
-    if (op && op !== document.body) {
-      const o = op.getBoundingClientRect();
-      setOrigin({ x: o.left, y: o.top });
-    } else {
-      setOrigin({ x: 0, y: 0 });
-    }
+    const nextOrigin = op && op !== document.body
+      ? (() => { const o = op.getBoundingClientRect(); return { x: o.left, y: o.top }; })()
+      : { x: 0, y: 0 };
+    // Equality guards: measure() runs on every scroll/resize; unconditional
+    // setState with fresh objects re-renders forever.
+    setOrigin((prev) => (prev.x === nextOrigin.x && prev.y === nextOrigin.y ? prev : nextOrigin));
     if (!anchor || !document.contains(anchor)) {
-      setRect(null);
+      setRect((prev) => (prev === null ? prev : null));
       return;
     }
     const r = anchor.getBoundingClientRect();
-    setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
+    setRect((prev) =>
+      prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height
+        ? prev
+        : { top: r.top, left: r.left, width: r.width, height: r.height });
   }, [anchor]);
 
   useLayoutEffect(() => {
@@ -92,11 +95,12 @@ export function AnchoredCoachmark({
     const vh = window.innerHeight;
     const width = Math.min(340, vw - MARGIN * 2);
     if (!rect) {
-      setPlacement({
+      const next: Placement = {
         top: Math.max(MARGIN, vh - cardH - 24),
         left: Math.max(MARGIN, (vw - width) / 2),
         width, side: "above", arrowLeft: width / 2,
-      });
+      };
+      setPlacement((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       return;
     }
     const anchorCentre = rect.left + rect.width / 2;
@@ -110,10 +114,11 @@ export function AnchoredCoachmark({
     const top = fitsBelow
       ? belowTop
       : Math.max(MARGIN, rect.top - cardH - GAP);
-    setPlacement({
+    const next: Placement = {
       top, left, width, side,
       arrowLeft: Math.min(Math.max(28, anchorCentre - left), width - 28),
-    });
+    };
+    setPlacement((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [open, rect, title, children]);
 
   useEffect(() => {

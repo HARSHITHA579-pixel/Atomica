@@ -81,7 +81,8 @@ if settings.origins:
 
 @app.get("/v1/health")
 def health(request: Request):
-    return respond(request, {"status": "ok", "llmProvider": settings.llm_provider})
+    return respond(request, {"status": "ok", "llmProvider": settings.llm_provider,
+                             "llmConfigured": bool(settings.llm_base_url and settings.llm_model)})
 
 
 for r in (auth.router, profile.router, workspace.router, habits.router, journal.router, energy.router,

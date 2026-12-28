@@ -10,6 +10,24 @@ from app.services.ai.context import system_prompt
 
 log = logging.getLogger("atomica.ai")
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_VERSION_SEG_RE = re.compile(r"/v\d[\w.-]*$")
+
+
+def normalize_llm_base_url(raw: str) -> str:
+    """Accept tunnel root, .../v1, or full .../v1/chat/completions.
+
+    Code appends /chat/completions and /models, so base must end at the
+    version segment. Without this, a tunnel root 404s on chat while the
+    old probe counted that 404 as 'reachable' (status said Connected).
+    """
+    url = (raw or "").strip().rstrip("/")
+    for suffix in ("/chat/completions", "/models"):
+        if url.endswith(suffix):
+            url = url[: -len(suffix)].rstrip("/")
+            break
+    if url and not _VERSION_SEG_RE.search(url):
+        url += "/v1"
+    return url
 
 
 class MockProvider:
@@ -54,11 +72,13 @@ class OpenAICompatProvider:
     name = "openai"
 
     def __init__(self, base_url: str, api_key: str, model: str, timeout: float, max_tokens: int):
-        self.base_url, self.api_key, self.model = base_url.rstrip("/"), api_key, model
+        self.base_url = normalize_llm_base_url(base_url)
+        self.api_key, self.model = api_key, model
         self.timeout, self.max_tokens = timeout, max_tokens
 
     def _chat(self, messages: list[dict], temperature: float = 0.6,
-              timeout: float | None = None, attempts: int = 1) -> str:
+              timeout: float | None = None, attempts: int = 1,
+              max_tokens: int | None = None) -> str:
         import httpx  # imported lazily so mock mode needs nothing extra
 
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
@@ -68,15 +88,23 @@ class OpenAICompatProvider:
                 resp = httpx.post(
                     f"{self.base_url}/chat/completions",
                     json={"model": self.model, "messages": messages,
-                          "max_tokens": self.max_tokens, "temperature": temperature},
-                    headers=headers, timeout=min(self.timeout, timeout) if timeout else self.timeout,
+                          "max_tokens": max_tokens or self.max_tokens,
+                          "temperature": temperature},
+                    headers=headers, timeout=timeout if timeout else self.timeout,
                 )
+                if resp.status_code >= 400:
+                    # Body names the real cause (wrong path/model/auth);
+                    # never log the URL (tunnel host) or key.
+                    log.warning("LLM HTTP %s model=%s body=%s", resp.status_code,
+                                self.model, resp.text[:300])
                 resp.raise_for_status()
-                text = resp.json()["choices"][0]["message"]["content"] or ""
+                choice = resp.json()["choices"][0]
+                msg = choice.get("message") or {}
+                text = msg.get("content") or msg.get("reasoning_content") or ""
                 text = _THINK_RE.sub("", text).strip()
                 if text:
                     return text
-                raise ValueError("empty model reply")
+                raise ValueError(f"empty model reply finish={choice.get('finish_reason')}")
             except Exception as exc:  # noqa: BLE001
                 last_exc = exc
         raise RuntimeError(f"LLM call failed: {last_exc}")
@@ -89,7 +117,7 @@ class OpenAICompatProvider:
             messages.append({"role": "assistant" if role in ("assistant", "companion") else "user",
                              "content": (m.get("content") or m.get("text") or "")[:1000]})
         messages.append({"role": "user", "content": user_text})
-        return self._chat(messages, timeout=20.0)[:2000]
+        return self._chat(messages)[:2000]  # timeout = LLM_TIMEOUT_S
 
 def get_provider():
     from app.core.config import get_settings
@@ -115,44 +143,71 @@ INTENTS = {"create_habit", "create_todo", "complete_habit", "complete_todo",
            "list_pending", "weekly_analysis", "chat"}
 
 
-_probe_cache: dict = {"at": 0.0, "reachable": None, "base": None}
+_probe_cache: dict = {"at": 0.0, "result": None, "key": None}
 
 
-def _probe_reachable(base_url: str, api_key: str) -> bool:
-    """Short-timeout GET /models probe, cached 30s. configured != reachable:
-    a Kaggle session/tunnel that is off must report fallback, not connected."""
+def _probe(base_url: str, api_key: str, model: str) -> dict:
+    """GET {base}/models, cached 30s. Returns reachable/detail/modelMatch.
+
+    404 after normalization likely means the Kaggle app implements chat
+    but not /models -> reachable, unverified. 401/403 = auth problem,
+    a served-model list without LLM_MODEL = model mismatch: both must
+    report fallback, not Connected. 5s (was 2s) for tunnel cold starts.
+    """
     import time
 
+    base = normalize_llm_base_url(base_url)
+    key = (base, model)
     now = time.monotonic()
-    if _probe_cache["base"] == base_url and now - _probe_cache["at"] < 30:
-        return bool(_probe_cache["reachable"])
-    reachable = False
+    if _probe_cache["key"] == key and now - _probe_cache["at"] < 30:
+        return dict(_probe_cache["result"])
+    result = {"reachable": False, "detail": "unreachable", "modelMatch": None}
     try:
         import httpx
 
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-        resp = httpx.get(f"{base_url.rstrip('/')}/models", headers=headers, timeout=2.0)
-        reachable = resp.status_code < 500
+        resp = httpx.get(f"{base}/models", headers=headers, timeout=5.0)
+        if resp.status_code == 200:
+            ids = [d.get("id") for d in (resp.json().get("data") or [])
+                   if isinstance(d, dict) and d.get("id")]
+            if ids and model not in ids:
+                result = {"reachable": False, "detail": "model_not_served",
+                          "modelMatch": False, "servedModels": ids[:5]}
+            else:
+                result = {"reachable": True, "detail": "ok",
+                          "modelMatch": True if ids else None}
+        elif resp.status_code == 404:
+            result = {"reachable": True, "detail": "models_endpoint_missing",
+                      "modelMatch": None}
+        elif resp.status_code in (401, 403):
+            result = {"reachable": False, "detail": "auth_rejected",
+                      "modelMatch": None}
+        else:
+            result = {"reachable": False, "detail": f"http_{resp.status_code}",
+                      "modelMatch": None}
     except Exception:  # noqa: BLE001 - unreachable is a status, not an error
-        reachable = False
-    _probe_cache.update(at=now, reachable=reachable, base=base_url)
-    return reachable
+        pass
+    _probe_cache.update(at=now, result=result, key=key)
+    return dict(result)
 
 
 def provider_status() -> dict:
-    """Honest status: 'configured' = env set; 'reachable' = short probe;
-    mode is connected only when both, fallback when configured but the
-    Kaggle/tunnel is off, mock when nothing is configured."""
+    """Honest status: 'configured' = env set; 'reachable' = probe above;
+    mode connected only when both. detail says WHY fallback (no URL/key)."""
     from app.core.config import get_settings
 
     s = get_settings()
     configured = s.llm_provider == "openai" and bool(s.llm_base_url and s.llm_model)
     if not configured:
         return {"provider": "mock", "configured": False, "model": None,
-                "reachable": False, "mode": "mock"}
-    reachable = _probe_reachable(s.llm_base_url, s.llm_api_key)
+                "reachable": False, "mode": "mock", "detail": "not_configured"}
+    probe = _probe(s.llm_base_url, s.llm_api_key, s.llm_model)
     return {"provider": s.llm_provider, "configured": True, "model": s.llm_model,
-            "reachable": reachable, "mode": "connected" if reachable else "fallback"}
+            "reachable": probe["reachable"],
+            "mode": "connected" if probe["reachable"] else "fallback",
+            "detail": probe["detail"], "modelMatch": probe["modelMatch"],
+            **({"servedModels": probe["servedModels"]}
+               if probe.get("servedModels") else {})}
 
 
 def extract_intent_llm(user_text: str) -> dict | None:
@@ -161,6 +216,13 @@ def extract_intent_llm(user_text: str) -> dict | None:
     mock/unconfigured/invalid output so the deterministic parser takes over."""
     import json
 
+    # Gate: plain chat must not pay an extra LLM call (on a single T4 the
+    # intent call queues ahead of the reply; a client-side timeout does
+    # not stop server-side generation). Only action-like text qualifies.
+    if not re.search(r"\b(add|create|remind|delete|remove|cancel|complete|finish|"
+                     r"done|mark|set|track|start|list|show|pending|habit|task|"
+                     r"to-?do|progress|week)\b", user_text, re.I):
+        return None
     provider = get_provider()
     if not isinstance(provider, OpenAICompatProvider):
         return None
@@ -173,7 +235,7 @@ def extract_intent_llm(user_text: str) -> dict | None:
     try:
         raw = provider._chat([{"role": "system", "content": prompt},
                               {"role": "user", "content": user_text[:1000]}],
-                             temperature=0, timeout=5.0, attempts=1)
+                             temperature=0, timeout=8.0, attempts=1, max_tokens=64)
         start, end = raw.find("{"), raw.rfind("}")
         data = json.loads(raw[start:end + 1])
     except Exception:  # noqa: BLE001 - fall back to deterministic parser

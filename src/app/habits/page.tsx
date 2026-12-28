@@ -91,13 +91,26 @@ function HabitsContent() {
   } | null>(null);
   const [progressBarEl, setProgressBarEl] = useState<HTMLDivElement | null>(null);
   const [fieldEls, setFieldEls] = useState<Record<string, HTMLElement | null>>({});
-  const setFieldRef = useCallback(
-    (key: string) => (el: HTMLElement | null) => {
+  // Stable ref callback per field. A fresh inline callback identity on every
+  // render makes React call the old ref with null and the new ref with the
+  // element each commit; setState in that ref then loops ("Maximum update
+  // depth exceeded" / page-down) as soon as the create dialog opens.
+  const fieldRefCallbacks = useMemo(() => {
+    const make = (key: string) => (el: HTMLElement | null) => {
       setFieldEls((prev) => (prev[key] === el ? prev : { ...prev, [key]: el }));
-    },
-    []
+    };
+    return Object.fromEntries(
+      ["classification", "name", "cue", "target", "identity", "frequency", "time", "area"]
+        .map((key) => [key, make(key)])
+    ) as Record<string, (el: HTMLElement | null) => void>;
+  }, []);
+  const setFieldRef = useCallback(
+    (key: string) => fieldRefCallbacks[key],
+    [fieldRefCallbacks]
   );
   const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
 
   // Create form state
@@ -201,7 +214,11 @@ function HabitsContent() {
     const parsedMinutes = parseInt(targetLabel, 10);
     const createdTitle = title.trim();
     const before = { completed: stats.completed, total: stats.total, pct: stats.pct };
-    const saved = await addHabit({
+    setCreateError(null);
+    setCreating(true);
+    let saved: Habit | null = null;
+    try {
+      saved = await addHabit({
       kind: classification === "negative" ? "reduce" : "positive",
       classification,
       title: title.trim(),
@@ -211,8 +228,20 @@ function HabitsContent() {
       timeOfDay,
       frequency,
       targetLabel: targetLabel.trim() || "10 min",
-      targetMinutes: Number.isFinite(parsedMinutes) ? parsedMinutes : 10,
-    });
+        // "0 cups"/"10000 steps" must not fail 1-480 validation.
+        targetMinutes: Number.isFinite(parsedMinutes) && parsedMinutes >= 1 ? Math.min(480, parsedMinutes) : 10,
+      });
+    } catch {
+      saved = null;
+    } finally {
+      setCreating(false);
+    }
+    if (!saved) {
+      // Keep the dialog (and the typed values) so the user can retry;
+      // closing silently looked like the page had gone down.
+      setCreateError("Could not save your habit. Check your connection and try again.");
+      return;
+    }
     setTitle("");
     setCue("");
     setClassificationTouched(false);
@@ -263,8 +292,8 @@ function HabitsContent() {
     updateHabitSettings(editingHabit.id, {
       frequency: editFreq,
       targetLabel: editTarget.trim() || editingHabit.targetLabel,
-      targetMinutes: Number.isFinite(parsedMinutes)
-        ? parsedMinutes
+      targetMinutes: Number.isFinite(parsedMinutes) && parsedMinutes >= 1
+        ? Math.min(480, parsedMinutes)
         : editingHabit.targetMinutes,
       cue: editCue.trim() || editingHabit.cue,
     });
@@ -457,6 +486,7 @@ function HabitsContent() {
                     <Input
                       id={titleId}
                       required
+                      maxLength={80}
                       value={title}
                       onChange={(e) => {
                         setTitle(e.target.value);
@@ -483,6 +513,7 @@ function HabitsContent() {
                     <Input
                       id={cueId}
                       required
+                      maxLength={140}
                       value={cue}
                       onChange={(e) => setCue(e.target.value)}
                       placeholder={
@@ -500,6 +531,7 @@ function HabitsContent() {
                       </label>
                       <Input
                         id={targetId}
+                        maxLength={40}
                         value={targetLabel}
                         onChange={(e) => setTargetLabel(e.target.value)}
                         placeholder="e.g., 10 min or 0 cups"
@@ -511,6 +543,7 @@ function HabitsContent() {
                       </label>
                       <Input
                         id={identityId}
+                        maxLength={60}
                         value={identityTag}
                         onChange={(e) => setIdentityTag(e.target.value)}
                       />
@@ -591,9 +624,14 @@ function HabitsContent() {
                     className="text-xs font-semibold text-atomica-deep-rose hover:underline">
                     Know about these fields?
                   </button>
+                  {createError && (
+                    <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                      {createError}
+                    </p>
+                  )}
                   <DialogFooter>
-                    <Button type="submit" className="rounded-xl">
-                      Save habit
+                    <Button type="submit" disabled={creating} className="rounded-xl">
+                      {creating ? "Saving…" : "Save habit"}
                     </Button>
                   </DialogFooter>
                 </form>
