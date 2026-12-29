@@ -186,6 +186,7 @@ class TodoPatchIn(In):
 class PreferencesIn(In):
     create_habit_tour_completed: bool | None = None
     two_minute_onboarding_completed: bool | None = None
+    productivity_tour_completed: bool | None = None
 
 
 class RewardIn(In):
