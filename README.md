@@ -82,6 +82,15 @@ flowchart TB
 
 **Request lifecycle:** The frontend communicates with the AWS-hosted FastAPI backend over HTTPS. The backend manages application operations and database interactions. For AI requests, it communicates with the remote Kaggle inference server through a Cloudflare Tunnel. The Qwen model generates the response, which travels back through the backend to the frontend.
 
+## Live Application
+
+**Frontend Preview:** [Visit Atomica](https://atomica-lyart.vercel.app/)
+
+Note: The AWS backend instance and Kaggle GPU inference environment
+are currently paused due to cloud resource and compute-hour limitations.
+Consequently, backend-dependent and AI features may not be available
+in the live preview.
+
 ## Overview
 
 Atomica is inspired by the principles of *Atomic Habits*, with the objective of making personal development more structured, measurable and interactive.
