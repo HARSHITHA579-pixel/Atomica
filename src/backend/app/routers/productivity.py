@@ -209,6 +209,7 @@ def get_preferences(request: Request, user: m.User = Depends(current_user)):
     return respond(request, {
         "createHabitTourCompleted": bool(prefs.get("createHabitTourCompleted")),
         "twoMinuteOnboardingCompleted": bool(prefs.get("twoMinuteOnboardingCompleted")),
+        "productivityTourCompleted": bool(prefs.get("productivityTourCompleted")),
     })
 
 
@@ -220,6 +221,8 @@ def patch_preferences(body: PreferencesIn, request: Request, user: m.User = Depe
         prefs["createHabitTourCompleted"] = body.create_habit_tour_completed
     if body.two_minute_onboarding_completed is not None:
         prefs["twoMinuteOnboardingCompleted"] = body.two_minute_onboarding_completed
+    if body.productivity_tour_completed is not None:
+        prefs["productivityTourCompleted"] = body.productivity_tour_completed
     user.preferences = prefs
     db.commit()
     return get_preferences(request, user)

@@ -103,6 +103,10 @@ def test_routine_todo_preferences_glance(client):
     assert lst["productivityPct"] == 50  # (50+100+0)/3
     pref = client.patch("/v1/preferences", json={"createHabitTourCompleted": True}, headers=ORIGIN)
     assert pref.json()["data"]["createHabitTourCompleted"] is True
+    assert pref.json()["data"]["productivityTourCompleted"] is False
+    pref = client.patch("/v1/preferences", json={"productivityTourCompleted": True}, headers=ORIGIN)
+    assert pref.json()["data"]["productivityTourCompleted"] is True
+    assert pref.json()["data"]["createHabitTourCompleted"] is True  # other prefs preserved
     glance = client.get("/v1/ai/today-glance", params={"dateKey": TODAY})
     assert glance.status_code == 200 and glance.json()["data"]["message"]
     glance2 = client.get("/v1/ai/today-glance", params={"dateKey": TODAY})

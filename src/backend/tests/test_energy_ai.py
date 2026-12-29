@@ -45,6 +45,10 @@ def test_snapshot_matches_frontend_shape():
     assert "–" in snap["peakWindow"] and snap["peakWindow"].split("–")[0].strip().endswith(("AM", "PM"))
     assert snap["historicalTrend"] == [{"date": "Dec 9", "score": 80, "sleepHours": 7.4, "recovery": 75}]
     assert snap["contributors"][0]["detail"] == "Set by you with the slider"
+    # Actual selected slider values, never "~xh estimated" replacements.
+    assert snap["contributors"][0]["metric"] == "8.2 hours"  # sleep score 90
+    assert all(c["metric"].endswith("/10") for c in snap["contributors"][1:])
+    assert all("estimated" not in c["metric"] for c in snap["contributors"])
     assert "not a medical measurement" in snap["aiObservation"]
 
 

@@ -105,11 +105,13 @@ def _contributor_items(scores: dict[str, int], has_override: set[str]) -> list[d
         s = scores[key]
         delta = round((s - 70) * 0.45)
         hours = 5 + s / 100 * 3.5
+        # Actual selected slider value (never an "estimated" replacement):
+        # sleep in hours, the rest on the /10 scale the slider represents.
         metric = {
-            "sleep": f"~{hours:.1f}h estimated",
-            "work": f"Focus score {s}",
-            "exercise": f"Movement score {s}",
-            "rest": f"Recovery score {s}",
+            "sleep": f"{hours:.1f} hours",
+            "work": f"{s / 10:.1f}/10",
+            "exercise": f"{s / 10:.1f}/10",
+            "rest": f"{s / 10:.1f}/10",
         }[key]
         detail = "Set by you with the slider" if key in has_override else "Estimated from today's habits"
         items.append({

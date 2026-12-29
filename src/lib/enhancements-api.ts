@@ -14,7 +14,7 @@ export interface RoutinesPayload { dateKey: string; items: RoutineItem[]; total:
 export type TodoStatus = "pending" | "partial" | "completed" | "cancelled";
 export interface TodoItem { id: string; title: string; progress: number; status: TodoStatus; priority: "low" | "medium" | "high"; dueDateKey: string | null; dueTime: string | null; sortOrder: number }
 export interface TodosPayload { items: TodoItem[]; productivityPct: number; total: number; completed: number; partial: number; pending: number; cancelled: number }
-export interface Preferences { createHabitTourCompleted: boolean; twoMinuteOnboardingCompleted: boolean }
+export interface Preferences { createHabitTourCompleted: boolean; twoMinuteOnboardingCompleted: boolean; productivityTourCompleted: boolean }
 
 /**
  * Local-preview mode = no API env configured. Enhancements endpoints must
@@ -132,9 +132,10 @@ export const enhancementsApi = {
 
   getPreferences: async () => {
     if (isLocalPreview) {
-      return localEnvelope(localRead<Preferences>("preferences", {
-        createHabitTourCompleted: false, twoMinuteOnboardingCompleted: false,
-      }));
+      return localEnvelope({
+        createHabitTourCompleted: false, twoMinuteOnboardingCompleted: false, productivityTourCompleted: false,
+        ...localRead<Partial<Preferences>>("preferences", {}),
+      });
     }
     return apiRequest<Preferences>("/v1/preferences");
   },
@@ -142,7 +143,7 @@ export const enhancementsApi = {
     if (isLocalPreview) {
       const next = {
         ...localRead<Preferences>("preferences", {
-          createHabitTourCompleted: false, twoMinuteOnboardingCompleted: false,
+          createHabitTourCompleted: false, twoMinuteOnboardingCompleted: false, productivityTourCompleted: false,
         }),
         ...patch,
       };

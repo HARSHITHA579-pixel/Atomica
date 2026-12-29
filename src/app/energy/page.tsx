@@ -294,21 +294,29 @@ function EnergyContent() {
                     : item.id === "rest"
                       ? "Rest & recovery"
                       : "Sleep";
+              // Actual value the user selected on the slider, in its own
+              // unit — updates live while dragging and matches the saved
+              // input on reload. Contribution points are secondary only.
+              const actualValue =
+                item.id === "sleep"
+                  ? `${(5 + (item.score / 100) * 3.5).toFixed(1)} hours`
+                  : `${(item.score / 10).toFixed(1)}/10`;
+              const contribution = item.impactDelta.replace("%", " points");
               return (
                 <div key={item.id} className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                     <label
                       htmlFor={sliderId}
                       className="flex items-center gap-2 font-medium text-foreground"
                     >
                       <Icon className="size-4 text-primary" />
-                      <span>{displayLabel}</span>
-                      <span className="text-muted-foreground">
-                        ({item.metric})
+                      <span>{displayLabel}:</span>
+                      <span className="text-sm font-semibold text-foreground tabular-nums">
+                        {actualValue}
                       </span>
                     </label>
-                    <span className="font-semibold text-foreground tabular-nums">
-                      {item.score}/100 ({item.impactDelta})
+                    <span className="text-muted-foreground tabular-nums">
+                      Contribution: {contribution}
                     </span>
                   </div>
                   <input
@@ -317,6 +325,7 @@ function EnergyContent() {
                     min={30}
                     max={100}
                     value={item.score}
+                    aria-valuetext={`${displayLabel}: ${actualValue}`}
                     onChange={(e) =>
                       updateContributorScore(item.id, Number(e.target.value))
                     }
