@@ -1,4 +1,4 @@
-"""Safely initialize or migrate an Atomica database (head = 0003).
+"""Safely initialize or migrate an Atomica database (head = 0004).
 
 Handles, in order:
   * fresh database                     -> alembic upgrade head
@@ -7,6 +7,7 @@ Handles, in order:
   * create_all database at head schema -> stamp head (no data touched)
   * exact 0001 schema, no revision     -> stamp 0001_initial, upgrade to head
   * exact 0002 schema, no revision     -> stamp 0002_enhancements, upgrade to head
+  * exact 0003 schema, no revision     -> stamp 0003, upgrade to head
   * hybrid: new code already ran init_db()/create_all on an older database,
     so newer tables exist but columns added to pre-existing tables do not
     (create_all never alters existing tables) -> add only the missing
@@ -74,15 +75,20 @@ BASELINE_COLUMNS = {
 BASELINE_TABLES = set(BASELINE_COLUMNS)
 BASELINE_REVISION = "0001_initial"
 REV_0002 = "0002_enhancements"
+REV_0003 = "0003_aura_notifications_todos"
 
-# Tables/columns added by 0003; everything else at head minus these is 0002.
+# Tables/columns added by 0003/0004; head minus these is the older schema.
 TABLES_0003 = {"conversations", "conversation_messages", "pending_actions",
                "feedback", "memory_entries", "notification_preferences",
                "push_subscriptions"}
+TABLES_0004 = {"runtime_config"}
 COLUMNS_0003 = {"todo_items": {"cancelled"},
                 "notifications": {"category", "dedupe_key", "read_at"}}
+SCHEMA_0003 = {name: cols for name, cols in HEAD_COLUMNS.items()
+               if name not in TABLES_0004}
 SCHEMA_0002 = {name: cols - COLUMNS_0003.get(name, set())
-               for name, cols in HEAD_COLUMNS.items() if name not in TABLES_0003}
+               for name, cols in HEAD_COLUMNS.items()
+               if name not in TABLES_0003 | TABLES_0004}
 NEW_TABLES = EXPECTED_TABLES - BASELINE_TABLES
 
 # Every historical column-set each table may legitimately have in a
@@ -95,6 +101,8 @@ for _name in EXPECTED_TABLES:
         _versions.append(BASELINE_COLUMNS[_name])
     if _name in SCHEMA_0002:
         _versions.append(SCHEMA_0002[_name])
+    if _name in SCHEMA_0003:
+        _versions.append(SCHEMA_0003[_name])
     _versions.append(HEAD_COLUMNS[_name])
     KNOWN_VERSIONS[_name] = _versions
 
@@ -206,6 +214,10 @@ def main() -> None:
         return
     if _matches(schema, SCHEMA_0002):
         command.stamp(config, REV_0002)
+        command.upgrade(config, "head")
+        return
+    if _matches(schema, SCHEMA_0003):
+        command.stamp(config, REV_0003)
         command.upgrade(config, "head")
         return
     if _is_hybrid(schema):

@@ -228,3 +228,11 @@ class NotificationPreferencesIn(In):
 class PushSubscriptionIn(In):
     endpoint: str = Field(min_length=1, max_length=1000)
     keys: dict = Field(default_factory=dict)
+
+
+class LlmEndpointIn(In):
+    """Kaggle tunnel auto-update. Auth is the X-LLM-Endpoint-Token header,
+    never a field here, so the secret stays out of request-body logs."""
+    base_url: str = Field(min_length=8, max_length=500)
+    model: str | None = Field(default=None, max_length=200)
+    force: bool = False  # accept even if the probe cannot reach it yet

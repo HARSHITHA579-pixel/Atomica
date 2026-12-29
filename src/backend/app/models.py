@@ -303,6 +303,16 @@ class NotificationPreference(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class RuntimeConfig(Base):
+    """Server-wide runtime settings (not user data), e.g. the current
+    Kaggle tunnel URL for Aura, updated via the token-authenticated
+    llm-endpoint route so a changed tunnel needs no redeploy."""
+    __tablename__ = "runtime_config"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class PushSubscription(Base):
     __tablename__ = "push_subscriptions"
     __table_args__ = (UniqueConstraint("user_id", "endpoint", name="uq_push_user_endpoint"),)

@@ -119,18 +119,56 @@ class OpenAICompatProvider:
         messages.append({"role": "user", "content": user_text})
         return self._chat(messages)[:2000]  # timeout = LLM_TIMEOUT_S
 
-def get_provider():
+LLM_ENDPOINT_KEY = "llm_endpoint"
+
+
+def effective_llm_config(db=None) -> dict:
+    """DB override (Kaggle auto-update) first, env LLM_BASE_URL fallback.
+
+    Returns provider/base_url/model/source. The tunnel URL itself is
+    never returned by status endpoints; source says where it came from.
+    A DB read failure (e.g. table not migrated yet) falls back to env
+    instead of breaking chat."""
     from app.core.config import get_settings
 
     s = get_settings()
-    if s.llm_provider == "openai" and s.llm_base_url and s.llm_model:
-        return OpenAICompatProvider(s.llm_base_url, s.llm_api_key, s.llm_model, s.llm_timeout_s, s.llm_max_tokens)
+    cfg = {"provider": s.llm_provider, "base_url": s.llm_base_url,
+           "model": s.llm_model, "source": "env"}
+    if db is not None:
+        try:
+            from app import models as m
+
+            row = db.get(m.RuntimeConfig, LLM_ENDPOINT_KEY)
+            value = row.value if row is not None else None
+            if isinstance(value, dict) and value.get("base_url"):
+                cfg["base_url"] = str(value["base_url"])
+                if value.get("model"):
+                    cfg["model"] = str(value["model"])
+                cfg["provider"] = "openai"
+                cfg["source"] = "db"
+        except Exception:  # noqa: BLE001 - env fallback beats a broken chat
+            log.exception("runtime_config read failed; using env LLM config")
+            try:
+                db.rollback()
+            except Exception:
+                pass
+    return cfg
+
+
+def get_provider(db=None):
+    from app.core.config import get_settings
+
+    s = get_settings()
+    cfg = effective_llm_config(db)
+    if cfg["provider"] == "openai" and cfg["base_url"] and cfg["model"]:
+        return OpenAICompatProvider(cfg["base_url"], s.llm_api_key, cfg["model"],
+                                    s.llm_timeout_s, s.llm_max_tokens)
     return MockProvider()
 
 
-def generate_reply(ctx: dict, history: list[dict], user_text: str, provider=None) -> tuple[str, str]:
+def generate_reply(ctx: dict, history: list[dict], user_text: str, provider=None, db=None) -> tuple[str, str]:
     """Returns (text, provider_name_used). Never raises."""
-    provider = provider or get_provider()
+    provider = provider or get_provider(db)
     try:
         return provider.generate(ctx, history, user_text), provider.name
     except Exception:  # noqa: BLE001
@@ -191,26 +229,52 @@ def _probe(base_url: str, api_key: str, model: str) -> dict:
     return dict(result)
 
 
-def provider_status() -> dict:
-    """Honest status: 'configured' = env set; 'reachable' = probe above;
-    mode connected only when both. detail says WHY fallback (no URL/key)."""
+def probe_endpoint(base_url: str, api_key: str, model: str) -> dict:
+    """Stricter probe for accepting a NEW tunnel URL: the Kaggle app
+    serves GET /health at the root and may not implement /models, so
+    accept health 200 OR a /models list containing the model. A dead
+    Cloudflare tunnel (502/530) or wrong host is rejected, so a bad
+    update never overwrites a working URL."""
+    base = normalize_llm_base_url(base_url)
+    root = base[: -len("/v1")] if base.endswith("/v1") else base
+    try:
+        import httpx
+
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        resp = httpx.get(f"{root}/health", headers=headers, timeout=5.0)
+        if resp.status_code == 200:
+            return {"reachable": True, "detail": "ok"}
+        probe = _probe(base, api_key, model)
+        if probe["detail"] == "ok":
+            return {"reachable": True, "detail": "ok"}
+        return {"reachable": False, "detail": probe["detail"]}
+    except Exception:  # noqa: BLE001
+        return {"reachable": False, "detail": "unreachable"}
+
+
+def provider_status(db=None) -> dict:
+    """Honest status: 'configured' = env or DB override set; 'reachable'
+    = probe above; mode connected only when both. detail says WHY
+    fallback; source is db|env. Never returns URL or secret."""
     from app.core.config import get_settings
 
     s = get_settings()
-    configured = s.llm_provider == "openai" and bool(s.llm_base_url and s.llm_model)
+    cfg = effective_llm_config(db)
+    configured = cfg["provider"] == "openai" and bool(cfg["base_url"] and cfg["model"])
     if not configured:
         return {"provider": "mock", "configured": False, "model": None,
-                "reachable": False, "mode": "mock", "detail": "not_configured"}
-    probe = _probe(s.llm_base_url, s.llm_api_key, s.llm_model)
-    return {"provider": s.llm_provider, "configured": True, "model": s.llm_model,
-            "reachable": probe["reachable"],
+                "reachable": False, "mode": "mock", "detail": "not_configured",
+                "source": cfg["source"]}
+    probe = _probe(cfg["base_url"], s.llm_api_key, cfg["model"])
+    return {"provider": cfg["provider"], "configured": True, "model": cfg["model"],
+            "reachable": probe["reachable"], "source": cfg["source"],
             "mode": "connected" if probe["reachable"] else "fallback",
             "detail": probe["detail"], "modelMatch": probe["modelMatch"],
             **({"servedModels": probe["servedModels"]}
                if probe.get("servedModels") else {})}
 
 
-def extract_intent_llm(user_text: str) -> dict | None:
+def extract_intent_llm(user_text: str, db=None) -> dict | None:
     """Structured intent via JSON prompting (works with OpenAI-compatible
     models like Kaggle Qwen3 that may not native-tool-call). Returns None on
     mock/unconfigured/invalid output so the deterministic parser takes over."""
@@ -223,7 +287,7 @@ def extract_intent_llm(user_text: str) -> dict | None:
                      r"done|mark|set|track|start|list|show|pending|habit|task|"
                      r"to-?do|progress|week)\b", user_text, re.I):
         return None
-    provider = get_provider()
+    provider = get_provider(db)
     if not isinstance(provider, OpenAICompatProvider):
         return None
     prompt = (

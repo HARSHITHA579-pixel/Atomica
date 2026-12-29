@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_timeout_s: float = 45.0  # T4 cold/slow; frontend send timeout is 60s
     llm_max_tokens: int = 350
+    # Shared secret for POST /v1/ai/llm-endpoint (Kaggle tunnel auto-update).
+    # Empty = endpoint disabled. Backend env only; never frontend/chat.
+    llm_endpoint_update_token: str = ""
 
     rate_limit_auth_per_min: int = 10
     # Brevo transactional email (backend-only; never expose to frontend)

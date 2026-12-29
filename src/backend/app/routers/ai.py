@@ -1,6 +1,10 @@
 """Aura endpoints. Numbers/cards come from code; only the wording can come from a model."""
+import hmac
+import ipaddress
+import logging
 from collections import Counter
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import delete, select
@@ -9,20 +13,28 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.core.envelope import ApiError, respond
 from app.core.db import get_db
-from app.deps import client_tz, current_user, resolve_date_key, resolve_today
+from app.core.ratelimit import RateLimiter
+from app.deps import client_ip, client_tz, current_user, resolve_date_key, resolve_today
 from app.schemas import (CompanionIn, ConversationIn, ConversationMessageIn,
                          ConversationPatchIn, FeedbackIn, ImprovementStatusIn,
-                         JournalSummaryIn, MemoryPatchIn)
+                         JournalSummaryIn, LlmEndpointIn, MemoryPatchIn)
 from app.services import serializers as sz
 from app.services import timeutil as tu
 from app.services.ai.cards import build_card, pick_follow_up, wants_card
 from app.services.ai.context import build_context
 from app.services.ai import actions as aura_actions
 from app.services.ai import memory as aura_memory
-from app.services.ai.providers import generate_reply, provider_status
+from app.services.ai.providers import (LLM_ENDPOINT_KEY, _probe_cache,
+                                        effective_llm_config, generate_reply,
+                                        normalize_llm_base_url, probe_endpoint,
+                                        provider_status)
 from app.services.workspace import Workspace, generate_improvements, greeting_text
 
 router = APIRouter(prefix="/v1/ai", tags=["ai"])
+log = logging.getLogger("atomica.ai")
+# Tunnel restarts are rare; 10 updates / 10 min per IP is generous and
+# still stops token guessing + probe abuse.
+_llm_endpoint_limiter = RateLimiter(10, 600.0)
 
 
 def _ws(request, db, user, date_key=None) -> Workspace:
@@ -36,7 +48,7 @@ def _clean_list(items: list[str]) -> list[str]:
 def _aura_reply(db, user, ws, text, history_rows, conversation_id=None):
     """Execute any requested action for real; otherwise generate a reply with
     structured-memory injection. Returns (reply_text, result, provider)."""
-    intent = aura_actions.resolve_intent(text)
+    intent = aura_actions.resolve_intent(text, db=db)
     result = aura_actions.execute_intent(db, user, intent, ws.today_key, conversation_id)
     if result["reply"] is not None:
         return result["reply"], result, "actions"
@@ -46,7 +58,7 @@ def _aura_reply(db, user, ws, text, history_rows, conversation_id=None):
                         habits=ws.habits_payload(), energy=ws.energy_snapshot(),
                         journal=ws.journal_payload(limit=10), recent_chat=history_rows,
                         memory_notes=notes)
-    reply, provider = generate_reply(ctx, history_rows, text)
+    reply, provider = generate_reply(ctx, history_rows, text, db=db)
     if provider == "mock-fallback":
         reply = ("Aura's model is offline right now, so this is a basic reply. " + reply)
     return reply, result, provider
@@ -201,15 +213,14 @@ def today_glance(request: Request, dateKey: str | None = None,
     else:
         fallback = "Start with the two-minute version of one habit today — showing up is the win."
     message, source = fallback, "fallback"
-    from app.core.config import get_settings
-    settings = get_settings()
-    if settings.llm_provider == "openai" and settings.llm_base_url and settings.llm_model:
+    cfg = effective_llm_config(db)
+    if cfg["provider"] == "openai" and cfg["base_url"] and cfg["model"]:
         ctx = build_context(user=ws.user_payload(), memory=mem, privacy=sz.privacy_dict(user.privacy),
                             habits=ws.habits_payload(), energy=ws.energy_snapshot(),
                             journal=journal, recent_chat=[])
         prompt = ("Write ONE short encouraging sentence (max 28 words) for Today at a Glance using ONLY these facts, "
                   f"inventing nothing: {facts}. Do not mention facts that are null or empty.")
-        text, provider = generate_reply(ctx, [], prompt)
+        text, provider = generate_reply(ctx, [], prompt, db=db)
         if provider != "mock-fallback" and text.strip():
             message, source = text.strip()[:400], "ai"
     # Avoid repeating yesterday's exact message.
@@ -253,8 +264,81 @@ def _owned_conversation(db: Session, user: m.User, conversation_id: str) -> m.Co
 
 
 @router.get("/status")
-def ai_status(request: Request, user: m.User = Depends(current_user)):
-    return respond(request, provider_status())
+def ai_status(request: Request, user: m.User = Depends(current_user),
+              db: Session = Depends(get_db)):
+    return respond(request, provider_status(db))
+
+
+@router.post("/llm-endpoint")
+def update_llm_endpoint(body: LlmEndpointIn, request: Request,
+                        db: Session = Depends(get_db)):
+    """Kaggle tunnel auto-update (free, no domain needed).
+
+    The notebook POSTs its new Cloudflare tunnel URL here after startup;
+    it is stored in runtime_config and used immediately (DB override
+    beats env LLM_BASE_URL), surviving backend restarts. Auth is a
+    shared secret header compared in constant time against
+    LLM_ENDPOINT_UPDATE_TOKEN; unset env = endpoint disabled. The
+    secret and tunnel URL are never logged or returned."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    expected = settings.llm_endpoint_update_token
+    if not expected:
+        raise ApiError("LLM_ENDPOINT_DISABLED",
+                       "LLM endpoint update is not configured on the server.", 503)
+    if not _llm_endpoint_limiter.allow(client_ip(request)):
+        raise ApiError("RATE_LIMITED", "Too many endpoint updates; try again later.",
+                       429, retryable=True)
+    provided = request.headers.get("x-llm-endpoint-token", "")
+    if not hmac.compare_digest(provided, expected):
+        raise ApiError("UNAUTHORIZED", "Invalid endpoint update token.", 401)
+
+    raw = body.base_url.strip()
+    parsed = urlparse(raw)
+    host = (parsed.hostname or "").lower()
+    if (parsed.scheme != "https" or not host or parsed.username
+            or parsed.password or parsed.query or parsed.fragment
+            or host in {"localhost"} or host.endswith(".local")):
+        raise ApiError("VALIDATION_ERROR",
+                       "base_url must be a public https URL without credentials, query or fragment.",
+                       422)
+    try:
+        ip = ipaddress.ip_address(host)
+        if not ip.is_global:
+            raise ApiError("VALIDATION_ERROR", "base_url host must be public.", 422)
+    except ValueError:
+        pass  # hostname, not an IP literal
+
+    base_url = normalize_llm_base_url(raw)
+    model = (body.model or "").strip() or effective_llm_config(db)["model"] \
+        or settings.llm_model
+    if not model:
+        raise ApiError("VALIDATION_ERROR",
+                       "model is required (none configured on the server).", 422)
+
+    probe = probe_endpoint(base_url, settings.llm_api_key, model)
+    if not probe["reachable"] and not body.force:
+        # Do not overwrite a working URL with an unreachable one.
+        raise ApiError("LLM_ENDPOINT_UNREACHABLE",
+                       f"New endpoint did not answer its health/models probe "
+                       f"({probe['detail']}); previous endpoint kept. "
+                       f"Retry once the tunnel is up, or send force=true.",
+                       502, retryable=True)
+
+    row = db.get(m.RuntimeConfig, LLM_ENDPOINT_KEY)
+    if row is None:
+        row = m.RuntimeConfig(key=LLM_ENDPOINT_KEY, value={})
+        db.add(row)
+    row.value = {"base_url": base_url, "model": model}
+    db.commit()
+    db.refresh(row)
+    _probe_cache.update(at=0.0, result=None, key=None)
+    log.info("LLM endpoint updated via auto-update (source=db, probe=%s)",
+             probe["detail"])
+    return respond(request, {"source": "db", "model": model,
+                             "probe": probe["detail"],
+                             "updatedAt": _iso(row.updated_at)})
 
 
 @router.get("/conversations")

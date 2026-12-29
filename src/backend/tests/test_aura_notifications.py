@@ -392,4 +392,5 @@ def test_ai_status_mock_honest(clients):
     c = clients()
     status = data(c.get("/v1/ai/status"))
     assert status == {"provider": "mock", "configured": False, "model": None,
-                      "reachable": False, "mode": "mock"}
+                      "reachable": False, "mode": "mock", "detail": "not_configured",
+                      "source": "env"}

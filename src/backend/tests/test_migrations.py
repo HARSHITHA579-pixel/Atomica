@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
-HEAD = "0003_aura_notifications_todos"
+HEAD = "0004_runtime_config"
 NEW_TABLES = {
     "auth_tokens",
     "habit_rewards",
@@ -20,6 +20,7 @@ NEW_TABLES = {
     "memory_entries",
     "notification_preferences",
     "push_subscriptions",
+    "runtime_config",
 }
 
 USER_INSERT = (

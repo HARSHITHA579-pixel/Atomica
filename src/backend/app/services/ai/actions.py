@@ -75,7 +75,7 @@ def parse_intent(text: str) -> dict:
     return {"intent": "chat", "title": None, "progress": None}
 
 
-def resolve_intent(text: str) -> dict:
+def resolve_intent(text: str, db=None) -> dict:
     """LLM structured intent when configured; deterministic otherwise.
     A deterministic action match wins over an LLM 'chat' (never lose an
     explicit command), and vice versa an LLM action is honoured."""
@@ -84,7 +84,7 @@ def resolve_intent(text: str) -> dict:
         # Explicit command: never wait on (or depend on) the LLM/Kaggle
         # tunnel — actions must work when it is off.
         return det
-    llm = extract_intent_llm(text)
+    llm = extract_intent_llm(text, db=db)
     if llm is None:
         return det
     if llm["intent"] == "chat" and det["intent"] != "chat":
